@@ -233,7 +233,9 @@ class ZaghStudioTest extends TestCase
         $this->get($public)->assertNotFound();
         $this->get(route('artwork', $parameters))->assertNotFound();
         $this->get($preview)->assertRedirect(route('filament.studio.auth.login'));
-        $this->get('/sitemap.xml')->assertOk()->assertDontSee($public);
+        $this->get('/sitemap.xml')->assertOk()
+            ->assertDontSee($public)
+            ->assertDontSee(route('artwork', $parameters, absolute: false));
 
         $this->actingAs(User::factory()->create())->get($preview)->assertForbidden();
         $this->get($previewArt)->assertForbidden();
@@ -268,20 +270,63 @@ class ZaghStudioTest extends TestCase
         $this->get('/')->assertOk()->assertHeaderMissing('X-Robots-Tag');
     }
 
-    public function test_sitemap_is_valid_xml_with_each_published_locale(): void
+    public function test_sitemap_lists_both_published_locales_and_their_public_images(): void
     {
         config(['app.url' => 'https://zagh.example']);
         $design = Design::firstOrFail();
+        $collection = Collection::where('slug_en', 'gothic-skulls-and-bats')->firstOrFail();
 
         $response = $this->get('http://preview.example/sitemap.xml')->assertOk()->assertHeaderMissing('Set-Cookie');
 
         $xml = simplexml_load_string($response->getContent());
         $this->assertNotFalse($xml);
-        $links = array_map('strval', $xml->xpath('//*[local-name()="loc"]'));
-        $this->assertContains('https://zagh.example/designs/'.rawurlencode($design->slug_fa), $links);
-        $this->assertContains('https://zagh.example/en/designs/'.$design->slug_en, $links);
-        $this->assertContains('https://zagh.example/', $links);
+        $imagesByPage = [];
+        foreach ($xml->url as $entry) {
+            $image = $entry->children('http://www.google.com/schemas/sitemap-image/1.1')->image;
+            $imagesByPage[(string) $entry->loc] = (string) $image?->loc;
+        }
+
+        $artwork = 'https://zagh.example/artwork/'.$design->id.'/'.basename($design->artwork_path);
+        $cover = 'https://zagh.example/collection-covers/'.$collection->id.'/'.basename($collection->cover);
+        $this->assertCount(122, $xml->url);
+        $this->assertCount(122, $imagesByPage);
+        $this->assertCount(58, array_unique(array_filter($imagesByPage)));
+        $this->assertSame($artwork, $imagesByPage['https://zagh.example/designs/'.rawurlencode($design->slug_fa)]);
+        $this->assertSame($artwork, $imagesByPage['https://zagh.example/en/designs/'.$design->slug_en]);
+        $this->assertSame($cover, $imagesByPage['https://zagh.example/en/collections/'.$collection->slug_en]);
+        $this->assertSame('', $imagesByPage['https://zagh.example/en/collections/sound-wave']);
+        $this->assertSame('https://zagh.example/zagh/hero.webp', $imagesByPage['https://zagh.example/']);
+        $this->assertSame('https://zagh.example/zagh/guide-workbench.webp', $imagesByPage['https://zagh.example/en/guides']);
         $response->assertDontSee('preview.example');
+    }
+
+    public function test_homepage_site_name_matches_the_persian_brand(): void
+    {
+        config(['app.url' => 'https://zagh.example']);
+
+        $response = $this->get('http://preview.example/')->assertOk();
+        $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+        $schema = json_decode($document->querySelector('script[type="application/ld+json"]')->textContent, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertSame('WebSite', $schema['@type']);
+        $this->assertSame('زاغ', $schema['name']);
+        $this->assertSame('Zagh', $schema['alternateName']);
+        $this->assertSame('https://zagh.example/', $schema['url']);
+        $this->assertSame('https://zagh.example/zagh/hero.webp', $document->querySelector('meta[property="og:image"]')->getAttribute('content'));
+    }
+
+    public function test_collection_and_guide_share_images_use_the_canonical_host(): void
+    {
+        config(['app.url' => 'https://zagh.example']);
+        $collection = Collection::where('slug_en', 'gothic-skulls-and-bats')->firstOrFail();
+        $cover = 'https://zagh.example/collection-covers/'.$collection->id.'/'.basename($collection->cover);
+
+        $this->get('http://preview.example/en/collections/gothic-skulls-and-bats')->assertOk()
+            ->assertSee('property="og:image" content="'.$cover.'"', escape: false);
+        $this->get('http://preview.example/en/collections/sound-wave')->assertOk()
+            ->assertSee('property="og:image" content="https://zagh.example/zagh/raven-logo.webp"', escape: false);
+        $this->get('http://preview.example/en/guides')->assertOk()
+            ->assertSee('property="og:image" content="https://zagh.example/zagh/guide-workbench.webp"', escape: false);
     }
 
     public function test_design_metadata_uses_localized_canonical_urls_and_the_public_artwork(): void

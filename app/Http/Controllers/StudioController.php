@@ -16,6 +16,10 @@ use XMLWriter;
 
 class StudioController extends Controller
 {
+    private const HOME_IMAGE = 'zagh/hero.webp';
+
+    private const GUIDE_IMAGE = 'zagh/guide-workbench.webp';
+
     public function home()
     {
         $collections = Collection::published()->orderBy('id')->limit(4)->get();
@@ -24,7 +28,7 @@ class StudioController extends Controller
         return $this->page('home', 'home', [
             'collections' => $collections,
             'featured' => $featured,
-            'shareImage' => asset('zagh/hero.webp'),
+            'shareImage' => $this->canonicalUrl(self::HOME_IMAGE),
             'shareImageAlt' => __('studio.hero_alt'),
         ]);
     }
@@ -44,7 +48,7 @@ class StudioController extends Controller
         return $this->page('collection', 'collection', [
             'collection' => $collection,
             'designs' => $designs,
-            'shareImage' => $collection->coverUrl(),
+            'shareImage' => $this->canonicalCoverUrl($collection),
             'shareImageAlt' => $collection->cover ? $collection->text('name') : null,
         ], $collection);
     }
@@ -63,7 +67,7 @@ class StudioController extends Controller
         return $this->page('design', 'design', [
             'design' => $design,
             'templates' => $templates,
-            'shareImage' => $this->canonicalRoute('artwork', ['id' => $design->id, 'file' => basename($design->artwork_path)]),
+            'shareImage' => $this->canonicalArtworkUrl($design),
             'shareImageAlt' => $design->text('name'),
         ], $design);
     }
@@ -74,7 +78,7 @@ class StudioController extends Controller
             'title' => __('guide.title'),
             'description' => __('guide.description'),
             'shareType' => 'article',
-            'shareImage' => asset('zagh/guide-workbench.webp'),
+            'shareImage' => $this->canonicalUrl(self::GUIDE_IMAGE),
             'shareImageAlt' => __('guide.hero_alt'),
         ]);
     }
@@ -162,9 +166,9 @@ class StudioController extends Controller
     {
         $urls = [];
         foreach (['fa', 'en'] as $locale) {
-            foreach (['home', 'catalog', 'guides'] as $page) {
-                $urls[] = $this->canonicalRoute("$locale.$page");
-            }
+            $urls[$this->canonicalRoute("$locale.home")] = $this->canonicalUrl(self::HOME_IMAGE);
+            $urls[$this->canonicalRoute("$locale.catalog")] = null;
+            $urls[$this->canonicalRoute("$locale.guides")] = $this->canonicalUrl(self::GUIDE_IMAGE);
         }
 
         foreach ([
@@ -172,8 +176,12 @@ class StudioController extends Controller
             'design' => Design::visible(),
         ] as $page => $query) {
             foreach ($query->get() as $record) {
+                $image = $record instanceof Design
+                    ? $this->canonicalArtworkUrl($record)
+                    : $this->canonicalCoverUrl($record);
+
                 foreach (['fa', 'en'] as $locale) {
-                    $urls[] = $this->canonicalRoute("$locale.$page", ['slug' => $record->text('slug', $locale)]);
+                    $urls[$this->canonicalRoute("$locale.$page", ['slug' => $record->text('slug', $locale)])] = $image;
                 }
             }
         }
@@ -182,9 +190,15 @@ class StudioController extends Controller
         $xml->openMemory();
         $xml->startDocument('1.0', 'UTF-8');
         $xml->startElementNs(null, 'urlset', 'http://www.sitemaps.org/schemas/sitemap/0.9');
-        foreach ($urls as $url) {
+        $xml->writeAttribute('xmlns:image', 'http://www.google.com/schemas/sitemap-image/1.1');
+        foreach ($urls as $url => $image) {
             $xml->startElement('url');
             $xml->writeElement('loc', $url);
+            if ($image !== null) {
+                $xml->startElement('image:image');
+                $xml->writeElement('image:loc', $image);
+                $xml->endElement();
+            }
             $xml->endElement();
         }
         $xml->endDocument();
@@ -200,7 +214,24 @@ class StudioController extends Controller
     /** @param array<string, int|string> $parameters */
     private function canonicalRoute(string $name, array $parameters = []): string
     {
-        return rtrim(config('app.url'), '/').route($name, $parameters, absolute: false);
+        return $this->canonicalUrl(route($name, $parameters, absolute: false));
+    }
+
+    private function canonicalUrl(string $path): string
+    {
+        return rtrim(config('app.url'), '/').'/'.ltrim($path, '/');
+    }
+
+    private function canonicalArtworkUrl(Design $design): string
+    {
+        return $this->canonicalRoute('artwork', ['id' => $design->id, 'file' => basename($design->artwork_path)]);
+    }
+
+    private function canonicalCoverUrl(Collection $collection): ?string
+    {
+        $path = $collection->coverUrl(absolute: false);
+
+        return $path === null ? null : $this->canonicalUrl($path);
     }
 
     private function page(string $view, string $page, array $data, ?LocalizedContent $record = null): View
@@ -222,7 +253,7 @@ class StudioController extends Controller
             'languageSwitchUrl' => route("$alternateLocale.$page", $switchParameters),
             'title' => $title,
             'description' => $record?->text('description') ?? $data['description'] ?? __("studio.descriptions.$page"),
-            'shareImage' => $data['shareImage'] ?? asset('zagh/raven-logo.webp'),
+            'shareImage' => $data['shareImage'] ?? $this->canonicalUrl('zagh/raven-logo.webp'),
             'shareImageAlt' => $data['shareImageAlt'] ?? __('studio.brand_art_alt'),
             'structuredData' => $this->structuredData($page, $locale, $title, $alternates[$locale], $record),
         ]);
@@ -234,8 +265,8 @@ class StudioController extends Controller
             return $locale === 'fa' ? [
                 '@context' => 'https://schema.org',
                 '@type' => 'WebSite',
-                'name' => __('studio.brand', [], 'en'),
-                'alternateName' => __('studio.brand', [], 'fa'),
+                'name' => __('studio.brand', [], 'fa'),
+                'alternateName' => __('studio.brand', [], 'en'),
                 'url' => $url,
             ] : null;
         }
