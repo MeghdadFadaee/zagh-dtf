@@ -1,9 +1,9 @@
-# PORINT project instructions
+# Zagh project instructions
 
-- PORINT is a playful print studio. Showcase ready-to-apply heat-transfer artwork for clothing through collections, design pages, a garment preview, and application and care guides. Start with «رز و خار» and «موج صدا».
+- Zagh is a playful print studio. Showcase ready-to-apply heat-transfer artwork for clothing through collections, design pages, a garment preview, and application and care guides. Showcase the twelve Zagh transfer packs and the illustrative raven preview.
 - Keep public pages stateless and free of checkout, public accounts, public uploads, and visitor tracking. Dashboard traffic statistics may store aggregate counts of successful public design-page requests by design and day, without visitor identifiers or third-party analytics. Configure production infrastructure to honor the visitor-data policy.
 - Persian is the primary language and SEO priority. Render Persian RTL at the root and English LTR under /en, with a switch to the equivalent page, localized metadata, canonical URLs, reciprocal hreflang, and a sitemap of public content.
-- Use locally hosted Vazirmatn. Keep PORINT's ink, crimson, and paper palette. Give garment photography and artwork the editorial focus. Use the concept images as references and verify the actual interface at desktop and mobile widths.
+- Use locally hosted Vazirmatn. Keep Zagh's ink, crimson, and paper palette. Give garment photography and artwork the editorial focus. Use the concept images as references and verify the actual interface at desktop and mobile widths.
 - Use Laravel, Blade, Vite, TypeScript, SQLite, and a private Filament panel. Reuse public preview rendering for staff drafts.
 - Model collections, individual motifs, and garment templates. Keep the shared installation and care guide in Blade and translation files. Keep sheet and motif measurements separate. Staff upload a transparent PNG once, enter measured dimensions and both languages, review a draft, and explicitly publish. Keep originals and drafts private and re-encode public derivatives.
 - Calibrate blank garment photos to preserve physical print dimensions across placements, sizes, and views. Only offer placements that fit the design. Keep comparison state in browser memory.

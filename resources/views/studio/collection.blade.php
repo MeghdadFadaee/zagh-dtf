@@ -5,7 +5,7 @@
         <div class="collection-feature">
             <div><h1>{{ $title }}</h1><p>{{ $description }}</p></div>
             @if ($collection->cover)
-                <img src="{{ $collection->coverUrl() }}" alt="{{ $title }}" width="572" height="740">
+                <img src="{{ $collection->coverUrl() }}" alt="{{ $title }}" width="1254" height="1254">
             @endif
         </div>
         @if ($designs->isEmpty())

@@ -2,8 +2,8 @@
 
 return [
     'title' => 'How to apply and care for a DTF heat transfer',
-    'description' => 'Learn how to position, heat-press, and peel a PORINT DTF transfer, then wash, dry, and iron your printed garment with care.',
-    'hero_label' => 'PORINT print guide',
+    'description' => 'Learn how to position, heat-press, and peel a Zagh DTF transfer, then wash, dry, and iron your printed garment with care.',
+    'hero_label' => 'Zagh print guide',
     'hero_alt' => 'A household iron beside a black T-shirt as the clear film is lifted from a red rose print',
     'hero_caption' => 'Home application with an iron for compatible transfers',
     'jump_label' => 'On this page',
@@ -14,7 +14,7 @@ return [
     'checklist_title' => 'Before you start',
     'checklist' => [
         'A clean, dry garment that can take the required heat',
-        'Your PORINT transfer and its printed instructions',
+        'Your Zagh transfer and its printed instructions',
         'A heat press and a flat working area',
     ],
     'press_note_title' => 'Check the settings on your transfer',

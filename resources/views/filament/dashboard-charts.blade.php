@@ -20,7 +20,7 @@
 
         window.filamentChartJsPlugins ??= [];
         window.filamentChartJsPlugins.push({
-            id: 'porint-dashboard-typography',
+            id: 'zagh-dashboard-typography',
             beforeInit(chart) {
                 const options = chart.config.options;
                 const needsFont = document.fonts && !document.fonts.check(font, sample);

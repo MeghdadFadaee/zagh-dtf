@@ -1,0 +1,25 @@
+.zagh-wordmark {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: .55rem;
+    font-size: clamp(1.35rem, 2.5vw, 1.8rem);
+    font-weight: 880;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.zagh-wordmark img {
+    width: 1.55em;
+    height: 1.55em;
+    border-radius: .3em;
+}
+
+.fi-logo > .zagh-wordmark {
+    align-self: center;
+    font-size: 1.25rem;
+}
+
+.fi-topbar .fi-topbar-start {
+    display: flex;
+}

@@ -1,1 +1,4 @@
-<span class="porint-wordmark" dir="ltr" role="img" aria-label="{{ filament()->getBrandName() }}">PORINT</span>
+<span class="zagh-wordmark">
+    <img src="{{ asset('zagh/favicon.png') }}" alt="" width="38" height="38">
+    <span>{{ filament()->getBrandName() }}</span>
+</span>

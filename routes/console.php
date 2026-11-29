@@ -4,7 +4,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Validator;
 
-Artisan::command('porint:staff {email}', function (string $email): int {
+Artisan::command('zagh:staff {email}', function (string $email): int {
     $name = $this->ask('Name');
     $password = $this->secret('Password (at least 12 characters)');
     $data = compact('name', 'email', 'password');
@@ -25,4 +25,4 @@ Artisan::command('porint:staff {email}', function (string $email): int {
     $this->info('Staff account ready.');
 
     return 0;
-})->purpose('Create a PORINT staff account');
+})->purpose('Create a Zagh staff account');

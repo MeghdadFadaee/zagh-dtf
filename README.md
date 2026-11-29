@@ -1,10 +1,10 @@
-# PORINT
+# Zagh
 
-PORINT is a playful print studio for ready-to-apply heat-transfer artwork. The website gives visitors a Persian-first and English catalog, garment previews, and guidance on application and care.
+Zagh is a playful print studio for ready-to-apply heat-transfer artwork. The website gives visitors a Persian-first and English catalog, garment previews, and guidance on application and care.
 
 ## Agreed experience
 
-- Show collections and the artwork on clothes. Lead with «رز و خار» and feature «موج صدا» as a separate collection.
+- Show collections and the artwork on clothes. Show the twelve Zagh transfer packs, the original Rose & Thorn and Sound Wave collections, and the Zagh Studio raven motif.
 - Let visitors preview a motif on light and dark garments at a consistent physical scale. Provide a side-by-side comparison.
 - Let staff upload each motif once, review it against reusable garment templates, and publish it with Persian and English content.
 - Keep the public site stateless and free of visitor tracking, commerce, and accounts.
@@ -32,12 +32,12 @@ npm ci
 npm run build
 ```
 
-Run `php artisan serve` and open [localhost:8000](http://localhost:8000/). With Laravel Herd, set `APP_URL` to your Herd site URL. It is [porint-site.test](https://porint-site.test/) in the original workspace. In an existing installation, keep the current application key and run `php artisan migrate` against the existing database.
+Run `php artisan serve` and open [localhost:8000](http://localhost:8000/). With Laravel Herd, set `APP_URL` to your Herd site URL. It is [zagh-dtf.test](http://zagh-dtf.test/) in the local workspace. In an existing installation, keep the current application key and run `php artisan migrate` against the existing database.
 
 To create your own staff login:
 
 ```bash
-php artisan porint:staff your-email@example.com
+php artisan zagh:staff your-email@example.com
 ```
 
 Open `/studio` on your local site. In **طرح‌ها**, add a transparent PNG, supply both languages, choose a collection, and enter the physical width and height. Open the design to review its details and use **پیش‌نمایش** for the fitting room. Use **انتشار** to publish the draft. Saving an edit to a published design updates the site immediately. The public pages serve the WebP derivative and the original remains in private storage.
@@ -52,8 +52,8 @@ The **داشبورد** shows catalog totals, designs by collection, recent edits
 
 - Persian homepage, collections, design detail, and a dedicated installation and care guide, with English equivalents and an XML sitemap. The guide is rendered from Blade and the two guide translation files in the source tree.
 - The fitting room offers regular and oversized tees, long-sleeve tees, hoodies, crewnecks, and polos. Every style has black, cream, navy, and olive options. Crewnecks also have crimson. On the regular tee, choosing a back placement changes the view automatically. Front and back placements appear when the print dimensions fit. Each comparison slot has independent controls.
-- Two seeded collections. «رز و خار» includes one illustrative motif preview. «موج صدا» currently includes the collection artwork. Collections are seeded in `DatabaseSeeder`. `GarmentTemplateSeeder` fills missing sample variants and preserves saved staff calibrations.
-- The supplied sheet images were used as collection artwork. The hero, sample motif, and blank garments are illustrative generated assets. Replace the sample artwork and dimensions with measured assets and calibrate real blank garment photos before presenting the previews as product evidence. The guide uses the supplied transfer instructions for exact press and peel settings.
+- The seeder imports twelve bilingual transfer-pack collections, Rose & Thorn, Sound Wave, and Zagh Studio. It adds individual designs from the supplied pack photos for the fitting room. `GarmentTemplateSeeder` fills missing sample variants and preserves saved staff calibrations.
+- The supplied images show illustrative transfer packs. Exported motifs, their estimated dimensions, and the blank garments are illustrative. Replace the sample artwork and dimensions with measured assets and calibrate real blank garment photos before presenting the previews as product evidence. The guide uses the supplied transfer instructions for exact press and peel settings.
 
 ## Checks
 
@@ -67,9 +67,9 @@ GitHub Actions runs the tests, TypeScript checks, and the Vite build for pushes 
 
 ## Deployment and redistribution
 
-- Serve the `public/` directory over HTTPS. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` to the canonical HTTPS origin, and `SESSION_SECURE_COOKIE=true` in the server environment.
+- Serve the `public/` directory over HTTPS. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_NAME=Zagh`, `APP_URL=https://zagh-dtf.ir`, and `SESSION_SECURE_COOKIE=true` in the server environment.
 - Permanently redirect HTTP and alternate hostnames to the canonical HTTPS origin. Route `/robots.txt` and `/sitemap.xml` through Laravel, including on Nginx deployments with an exact-match `/robots.txt` location. After deployment, verify both URLs on the public domain and submit `/sitemap.xml` in Google Search Console.
-- Install the locked dependencies and build Vite assets. Run `php artisan filament:assets` to publish Filament's generated assets and `php artisan migrate --force` to apply the schema. Use `php artisan migrate --seed` for a local demo.
+- Install the locked dependencies and build Vite assets. Run `php artisan filament:assets` to publish Filament's generated assets and `php artisan migrate --force` to apply the schema. The migration restores the original catalog entries. Run `php artisan db:seed --force` to import the individual designs on an existing deployment. Reseeding preserves staff edits and publication choices.
 - Keep the SQLite database and `storage/app/private` outside the web root. Back them up with the application key. The staff panel uses authenticated sessions. Configure server and CDN access logs to follow the visitor-data policy.
-- `public/porint` and `database/seeders/artwork` contain the imagery needed to run the demo. Review redistribution rights for the supplied collection sheets and their derivatives before publishing the repository. Keep working originals and generated concepts in local storage.
+- `public/zagh`, `public/garments`, and `database/seeders/artwork` contain the imagery needed to run the demo. Review redistribution rights for the supplied collection sheets and their derivatives before publishing the repository. Keep working originals and generated concepts in local storage.
 - The Composer package is marked `proprietary`. Vazirmatn is accompanied by its [SIL Open Font License](public/fonts/Vazirmatn-OFL.txt). Confirm the intended application license before adding one.

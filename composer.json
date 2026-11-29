@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "porint/studio",
+    "name": "zagh/studio",
     "type": "project",
-    "description": "PORINT bilingual print studio and garment preview",
+    "description": "Zagh bilingual print studio and garment preview",
     "keywords": [
         "laravel",
         "framework"

@@ -15,7 +15,7 @@
                     </nav>
                 </div>
                 <figure>
-                    <img src="{{ asset('porint/guide-workbench.webp') }}" alt="{{ __('guide.hero_alt') }}" width="1200" height="800" fetchpriority="high">
+                    <img src="{{ asset('zagh/guide-workbench.webp') }}" alt="{{ __('guide.hero_alt') }}" width="1200" height="800" fetchpriority="high">
                     <figcaption>{{ __('guide.hero_caption') }}</figcaption>
                 </figure>
             </div>

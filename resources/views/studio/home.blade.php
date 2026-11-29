@@ -2,7 +2,7 @@
 @section('content')
     <section class="hero">
         <picture class="hero-media">
-            <img src="{{ asset('porint/hero.webp') }}" alt="{{ __('studio.hero_alt') }}" fetchpriority="high" width="1448" height="1086">
+            <img src="{{ asset('zagh/hero.webp') }}" alt="{{ __('studio.hero_alt') }}" fetchpriority="high" width="1448" height="1086">
         </picture>
         <div class="shell hero-inner">
             <div class="hero-copy">
@@ -34,7 +34,7 @@
                 <a class="button button-ink" href="{{ route($locale.'.design', $featured->text('slug')) }}">{{ __('studio.try') }}</a>
             </div>
             <figure>
-                <img src="{{ asset('porint/compare.webp') }}" width="1254" height="627" alt="{{ $locale === 'fa' ? 'یک طرح روی تی‌شرت و هودی' : 'The same print on a T-shirt and a hoodie' }}" loading="lazy">
+                <img src="{{ asset('zagh/compare.webp') }}" width="1254" height="627" alt="{{ __('studio.comparison_alt') }}" loading="lazy">
                 <figcaption>{{ __('studio.closeup') }}</figcaption>
             </figure>
         </section>

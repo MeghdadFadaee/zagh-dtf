@@ -33,7 +33,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-class PorintStudioTest extends TestCase
+class ZaghStudioTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -45,14 +45,84 @@ class PorintStudioTest extends TestCase
         $this->seed();
     }
 
+    public function test_seed_imports_all_packs_with_individual_designs(): void
+    {
+        $packs = collect(glob(database_path('seeders/artwork/zagh-*-heat-transfer-pack.webp')))
+            ->map(fn (string $path) => str(basename($path))->after('zagh-')->before('-heat-transfer-pack.webp')->toString());
+        $this->assertCount(12, $packs);
+
+        $collections = Collection::published()->get()->keyBy('slug_en');
+        $this->assertCount(15, $collections);
+        foreach ($packs->push('zagh-studio') as $slug) {
+            $collection = $collections->get($slug);
+            $this->assertNotNull($collection, $slug);
+            $this->get($collection->coverUrl())
+                ->assertOk()->assertHeader('Content-Type', 'image/webp');
+        }
+
+        foreach ($collections as $collection) {
+            $this->assertSame($collection->slug_en === 'zagh-studio' ? 1 : 3, $collection->designs()->visible()->count());
+        }
+        $this->assertDatabaseCount('designs', 43);
+
+        $design = Design::visible()->where('slug_en', 'gothic-star')->firstOrFail();
+        Storage::disk('local')->assertExists([$design->original_path, $design->artwork_path]);
+        $this->assertTrue($design->illustrative);
+        $this->get(route('en.catalog'))->assertOk()->assertSee('Internet Memes')->assertSee('Stranger Things');
+        $this->get(route('en.collection', 'gothic-skulls-and-bats'))->assertOk()->assertSee('Gothic Star');
+        $this->get(route('fa.design', $design->slug_fa))->assertOk()->assertSee('ستارهٔ گوتیک');
+        $this->get(route('artwork', ['id' => $design->id, 'file' => basename($design->artwork_path)]))
+            ->assertOk()->assertHeader('Content-Type', 'image/webp');
+    }
+
+    public function test_upgrade_restores_the_old_catalog_and_reseeding_preserves_staff_changes(): void
+    {
+        $studio = Collection::where('slug_en', 'zagh-studio')->firstOrFail();
+        $studio->update(['name_en' => 'Studio staff edit']);
+        $raven = Design::where('slug_en', 'zagh-raven')->firstOrFail();
+        $raven->update(['published_at' => null]);
+
+        $rose = Collection::where('slug_en', 'rose-and-thorn')->firstOrFail();
+        $rose->update(['published_at' => null]);
+        $sound = Collection::where('slug_en', 'sound-wave')->firstOrFail();
+        $sound->update(['published_at' => null]);
+        $oldDesign = Design::where('slug_en', 'skull-and-roses')->firstOrFail();
+        $oldDesign->update(['published_at' => null]);
+
+        $customCollection = Collection::where('slug_en', 'internet-memes')->firstOrFail();
+        $customCover = $customCollection->cover;
+        $customCollection->update(['published_at' => null]);
+        $template = GarmentTemplate::where('photo', 'garments/tee-ink.webp')->firstOrFail();
+        $template->update(['photo' => 'previous-brand/'.$template->photo, 'pixels_per_cm' => 6.5]);
+
+        $migration = require database_path('migrations/2026_11_29_065852_restore_original_catalog_entries.php');
+        $migration->up();
+        $this->seed();
+
+        $this->assertDatabaseCount('collections', 15);
+        $this->assertDatabaseCount('designs', 43);
+        $this->assertNotNull($oldDesign->fresh()->published_at);
+        $this->assertSame($oldDesign->artwork_path, $oldDesign->fresh()->artwork_path);
+        $this->assertNotNull($rose->fresh()->published_at);
+        $this->assertNull($rose->fresh()->cover);
+        $this->assertNotNull($sound->fresh()->published_at);
+        $this->assertNull($raven->fresh()->published_at);
+        $this->assertNull($customCollection->fresh()->published_at);
+        $this->assertSame($customCover, $customCollection->fresh()->cover);
+        $this->assertSame('Studio staff edit', $studio->fresh()->name_en);
+        $this->assertSame($studio->cover, $studio->fresh()->cover);
+        $this->assertSame('garments/tee-ink.webp', $template->fresh()->photo);
+        $this->assertSame(6.5, (float) $template->fresh()->pixels_per_cm);
+    }
+
     public function test_dashboard_counts_catalog_items_and_publication_states(): void
     {
         $dashboard = route('filament.studio.pages.dashboard');
         $this->get($dashboard)->assertRedirect(route('filament.studio.auth.login'));
         $this->actingAs(User::factory()->create())->get($dashboard)->assertForbidden();
 
-        $design = Design::firstOrFail();
-        $hiddenCollection = Collection::where('slug_en', 'sound-wave')->firstOrFail();
+        $design = Design::where('slug_en', 'skull-and-roses')->firstOrFail();
+        $hiddenCollection = Collection::where('slug_en', 'iranian-heritage')->firstOrFail();
         $hiddenCollection->update(['published_at' => null]);
         $draft = $design->replicate()->fill([
             'name_fa' => 'طرح تازه', 'slug_fa' => 'طرح-تازه', 'slug_en' => 'test-draft', 'published_at' => null,
@@ -66,8 +136,8 @@ class PorintStudioTest extends TestCase
             ->assertOk()
             ->assertSee('آخرین تغییرات طرح‌ها')
             ->assertSee(DesignResource::getUrl('view', ['record' => $draft], panel: 'studio'))
-            ->assertSee('در مجموعهٔ «رز و خار»، ۱ طرح روی سایت و ۱ طرح خارج از سایت است.')
-            ->assertSee('در مجموعهٔ «موج صدا»، ۰ طرح روی سایت و ۱ طرح خارج از سایت است.');
+            ->assertSee('در مجموعهٔ «رز و خار»، ۳ طرح روی سایت و ۱ طرح خارج از سایت است.')
+            ->assertSee('در مجموعهٔ «میراث ایران»، ۰ طرح روی سایت و ۴ طرح خارج از سایت است.');
 
         $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
         $stats = [];
@@ -77,11 +147,11 @@ class PorintStudioTest extends TestCase
         }
 
         $this->assertSame([
-            'کل طرح‌ها' => '۳',
-            'طرح‌های روی سایت' => '۱',
+            'کل طرح‌ها' => '۴۵',
+            'طرح‌های روی سایت' => '۴۰',
             'پیش‌نویس‌ها' => '۱',
-            'طرح‌های پنهان' => '۱',
-            'مجموعه‌ها' => '۲',
+            'طرح‌های پنهان' => '۴',
+            'مجموعه‌ها' => '۱۵',
             'قالب‌های لباس' => '۲۹',
         ], $stats);
     }
@@ -92,11 +162,15 @@ class PorintStudioTest extends TestCase
             ->assertOk()
             ->assertSee('lang="fa" dir="rtl"', escape: false)
             ->assertSee('یه طرح تازه')
+            ->assertSee('property="og:site_name" content="زاغ"', escape: false)
+            ->assertSee('/zagh/favicon.png')
+            ->assertSee('/zagh/hero.webp')
             ->assertSee('class="hero-caption" dir="rtl">تصویرسازی «رز و خار»', escape: false)
             ->assertHeaderMissing('Set-Cookie');
 
         $this->get('/en')
             ->assertOk()
+            ->assertSee('property="og:site_name" content="Zagh"', escape: false)
             ->assertSee('class="hero-caption" dir="ltr">Rose &amp; Thorn styling mockup', escape: false);
 
         $design = Design::firstOrFail();
@@ -106,7 +180,7 @@ class PorintStudioTest extends TestCase
         $this->get($english)
             ->assertOk()
             ->assertSee('lang="en" dir="ltr"', escape: false)
-            ->assertSee('Skull & Roses')
+            ->assertSee('Zagh Raven')
             ->assertSee('hreflang="fa" href="'.$persian.'"', escape: false)
             ->assertSee('rel="canonical" href="'.$english.'"', escape: false)
             ->assertHeaderMissing('Set-Cookie');
@@ -178,13 +252,13 @@ class PorintStudioTest extends TestCase
 
     public function test_robots_advertises_the_canonical_sitemap_without_starting_a_session(): void
     {
-        config(['app.url' => 'https://porint.example/']);
+        config(['app.url' => 'https://zagh.example/']);
 
         $this->get('http://preview.example/robots.txt')
             ->assertOk()
             ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
             ->assertHeaderMissing('Set-Cookie')
-            ->assertContent("User-agent: *\nDisallow:\n\nSitemap: https://porint.example/sitemap.xml\n");
+            ->assertContent("User-agent: *\nDisallow:\n\nSitemap: https://zagh.example/sitemap.xml\n");
     }
 
     public function test_login_and_health_check_tell_crawlers_to_exclude_them(): void
@@ -196,7 +270,7 @@ class PorintStudioTest extends TestCase
 
     public function test_sitemap_is_valid_xml_with_each_published_locale(): void
     {
-        config(['app.url' => 'https://porint.example']);
+        config(['app.url' => 'https://zagh.example']);
         $design = Design::firstOrFail();
 
         $response = $this->get('http://preview.example/sitemap.xml')->assertOk()->assertHeaderMissing('Set-Cookie');
@@ -204,19 +278,19 @@ class PorintStudioTest extends TestCase
         $xml = simplexml_load_string($response->getContent());
         $this->assertNotFalse($xml);
         $links = array_map('strval', $xml->xpath('//*[local-name()="loc"]'));
-        $this->assertContains('https://porint.example/designs/'.rawurlencode($design->slug_fa), $links);
-        $this->assertContains('https://porint.example/en/designs/'.$design->slug_en, $links);
-        $this->assertContains('https://porint.example/', $links);
+        $this->assertContains('https://zagh.example/designs/'.rawurlencode($design->slug_fa), $links);
+        $this->assertContains('https://zagh.example/en/designs/'.$design->slug_en, $links);
+        $this->assertContains('https://zagh.example/', $links);
         $response->assertDontSee('preview.example');
     }
 
     public function test_design_metadata_uses_localized_canonical_urls_and_the_public_artwork(): void
     {
-        config(['app.url' => 'https://porint.example']);
+        config(['app.url' => 'https://zagh.example']);
         $design = Design::firstOrFail();
-        $english = 'https://porint.example/en/designs/'.$design->slug_en;
-        $persian = 'https://porint.example/designs/'.rawurlencode($design->slug_fa);
-        $artwork = 'https://porint.example/artwork/'.$design->id.'/'.basename($design->artwork_path);
+        $english = 'https://zagh.example/en/designs/'.$design->slug_en;
+        $persian = 'https://zagh.example/designs/'.rawurlencode($design->slug_fa);
+        $artwork = 'https://zagh.example/artwork/'.$design->id.'/'.basename($design->artwork_path);
 
         $response = $this->get('http://preview.example/en/designs/'.$design->slug_en.'?ref=share')->assertOk();
         $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
@@ -233,9 +307,9 @@ class PorintStudioTest extends TestCase
         $schema = json_decode($document->querySelector('script[type="application/ld+json"]')->textContent, true, flags: JSON_THROW_ON_ERROR);
         $this->assertSame('BreadcrumbList', $schema['@type']);
         $this->assertSame([
-            'https://porint.example/en',
-            'https://porint.example/en/collections',
-            'https://porint.example/en/collections/'.$design->collection->slug_en,
+            'https://zagh.example/en',
+            'https://zagh.example/en/collections',
+            'https://zagh.example/en/collections/'.$design->collection->slug_en,
             $english,
         ], array_column($schema['itemListElement'], 'item'));
     }
@@ -292,7 +366,7 @@ class PorintStudioTest extends TestCase
         $this->actingAs(User::factory()->create(['is_staff' => true]));
         Filament::setCurrentPanel(Filament::getPanel('studio'));
 
-        $file = UploadedFile::fake()->createWithContent('test-art.png', file_get_contents(database_path('seeders/artwork/skull-roses.png')));
+        $file = UploadedFile::fake()->createWithContent('test-art.png', file_get_contents(database_path('seeders/artwork/zagh-raven-logo-persian-slogan.png')));
         Livewire::test(CreateDesign::class)
             ->fillForm([
                 'name_fa' => 'نقش آزمایش',
@@ -301,7 +375,7 @@ class PorintStudioTest extends TestCase
                 'name_en' => 'Upload test motif',
                 'slug_en' => 'upload-test-motif',
                 'description_en' => 'A temporary motif for the upload acceptance test.',
-                'collection_id' => Collection::where('slug_en', 'rose-and-thorn')->firstOrFail()->id,
+                'collection_id' => Collection::where('slug_en', 'zagh-studio')->firstOrFail()->id,
                 'width_cm' => 12,
                 'height_cm' => 16,
                 'original_path' => [$file],
@@ -451,8 +525,10 @@ class PorintStudioTest extends TestCase
         $this->get($login)->assertOk()
             ->assertSeeInOrder(['<html', 'lang="fa"', 'dir="rtl"'], escape: false)
             ->assertSee('ورود به حساب کاربری')
-            ->assertSee('class="porint-wordmark"', escape: false)
-            ->assertSee('/porint/wordmark.css');
+            ->assertSee('استودیو زاغ')
+            ->assertSee('/zagh/favicon.png')
+            ->assertSee('class="zagh-wordmark"', escape: false)
+            ->assertSee('/zagh/wordmark.css');
         $this->get($profile)->assertRedirect($login);
         $this->actingAs(User::factory()->create())->get($profile)->assertForbidden();
 
@@ -465,7 +541,7 @@ class PorintStudioTest extends TestCase
             ->assertSee('پاورقی سایت')
             ->assertSeeInOrder([
                 'class="fi-topbar-start"',
-                'class="porint-wordmark"',
+                'class="zagh-wordmark"',
                 'class="fi-topbar-nav-groups"',
             ], escape: false);
 

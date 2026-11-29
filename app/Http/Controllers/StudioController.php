@@ -18,10 +18,15 @@ class StudioController extends Controller
 {
     public function home()
     {
-        $collections = Collection::published()->orderBy('id')->get();
-        $featured = Design::visible()->orderBy('id')->first();
+        $collections = Collection::published()->orderBy('id')->limit(4)->get();
+        $featured = Design::visible()->where('slug_en', 'zagh-raven')->first();
 
-        return $this->page('home', 'home', compact('collections', 'featured'));
+        return $this->page('home', 'home', [
+            'collections' => $collections,
+            'featured' => $featured,
+            'shareImage' => asset('zagh/hero.webp'),
+            'shareImageAlt' => __('studio.hero_alt'),
+        ]);
     }
 
     public function catalog()
@@ -40,7 +45,7 @@ class StudioController extends Controller
             'collection' => $collection,
             'designs' => $designs,
             'shareImage' => $collection->coverUrl(),
-            'shareImageAlt' => $collection->text('name'),
+            'shareImageAlt' => $collection->cover ? $collection->text('name') : null,
         ], $collection);
     }
 
@@ -69,7 +74,7 @@ class StudioController extends Controller
             'title' => __('guide.title'),
             'description' => __('guide.description'),
             'shareType' => 'article',
-            'shareImage' => asset('porint/guide-workbench.webp'),
+            'shareImage' => asset('zagh/guide-workbench.webp'),
             'shareImageAlt' => __('guide.hero_alt'),
         ]);
     }
@@ -217,8 +222,8 @@ class StudioController extends Controller
             'languageSwitchUrl' => route("$alternateLocale.$page", $switchParameters),
             'title' => $title,
             'description' => $record?->text('description') ?? $data['description'] ?? __("studio.descriptions.$page"),
-            'shareImage' => $data['shareImage'] ?? asset('porint/hero.webp'),
-            'shareImageAlt' => isset($data['shareImage']) ? $data['shareImageAlt'] : __('studio.hero_alt'),
+            'shareImage' => $data['shareImage'] ?? asset('zagh/raven-logo.webp'),
+            'shareImageAlt' => $data['shareImageAlt'] ?? __('studio.brand_art_alt'),
             'structuredData' => $this->structuredData($page, $locale, $title, $alternates[$locale], $record),
         ]);
     }
@@ -229,8 +234,8 @@ class StudioController extends Controller
             return $locale === 'fa' ? [
                 '@context' => 'https://schema.org',
                 '@type' => 'WebSite',
-                'name' => 'PORINT',
-                'alternateName' => 'پورینت',
+                'name' => __('studio.brand', [], 'en'),
+                'alternateName' => __('studio.brand', [], 'fa'),
                 'url' => $url,
             ] : null;
         }

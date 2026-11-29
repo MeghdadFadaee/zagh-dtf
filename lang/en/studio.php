@@ -1,10 +1,11 @@
 <?php
 
 return [
+    'brand' => 'Zagh',
     'titles' => ['home' => 'Heat-transfer designs for clothing', 'catalog' => 'Heat-transfer collections'],
     'descriptions' => [
-        'home' => 'Explore PORINT’s heat-transfer designs, see your favorite motifs on clothes, and learn how to apply and care for them.',
-        'catalog' => 'Browse PORINT’s heat-transfer collections, from Rose & Thorn to Sound Wave, and preview individual designs on T-shirts, hoodies, and more.',
+        'home' => 'Explore Zagh’s heat-transfer designs, see your favorite motifs on clothes, and learn how to apply and care for them.',
+        'catalog' => 'Browse Zagh’s heat-transfer collections, from gothic motifs to Iranian heritage, and preview individual designs on T-shirts, hoodies, and more.',
     ],
     'catalog' => 'Collections',
     'guides' => 'Print guide',
@@ -23,9 +24,10 @@ return [
     'guide_call' => 'From film to fabric',
     'guide_copy' => 'Plan the placement, apply the transfer, and care for your print.',
     'guide_link' => 'Read the guide',
+    'brand_art_alt' => 'Zagh raven logo',
     'hero_alt' => 'Black T-shirt with a silver skull and crimson roses',
     'hero_mockup' => 'Rose & Thorn styling mockup',
-    'print_studio' => 'PORINT Print Studio',
+    'print_studio' => 'Zagh Print Studio',
     'footer' => [
         'navigation' => 'Footer navigation',
         'contact' => 'Contact the studio',
@@ -33,6 +35,7 @@ return [
         'postal_code' => 'Postal code',
         'licensing' => 'Licensing',
     ],
+    'comparison_alt' => 'The Zagh raven on a black T-shirt and a cream hoodie',
     'loading_empty' => 'Explore the sheets in this collection. Individual garment previews will appear here when they are published.',
     'back_collections' => 'All collections',
     'designs' => 'Collection designs',

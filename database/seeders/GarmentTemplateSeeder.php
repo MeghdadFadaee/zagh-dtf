@@ -53,13 +53,13 @@ class GarmentTemplateSeeder extends Seeder
     private function saveTemplate(string $garment, string $color, string $side, array $placements): void
     {
         $file = $side === 'front' ? "$garment-$color" : "$garment-$color-back";
-        $photo = "porint/garments/$file.webp";
+        $photo = "garments/$file.webp";
         [$width] = getimagesize(public_path($photo));
 
         $nameFa = __("studio.garment_labels.$garment", [], 'fa').' '.__("studio.color_labels.$color", [], 'fa');
         $nameEn = __("studio.color_labels.$color", [], 'en').' '.__("studio.garment_labels.$garment", [], 'en');
 
-        GarmentTemplate::firstOrCreate(['garment' => $garment, 'color' => $color, 'side' => $side], [
+        $template = GarmentTemplate::firstOrCreate(['garment' => $garment, 'color' => $color, 'side' => $side], [
             'name_fa' => $side === 'back' ? "$nameFa (پشت)" : $nameFa,
             'name_en' => $side === 'back' ? "$nameEn (back)" : $nameEn,
             'photo' => $photo,
@@ -68,5 +68,9 @@ class GarmentTemplateSeeder extends Seeder
             'placements' => $placements,
             'illustrative' => true,
         ]);
+
+        if (str_ends_with($template->photo, "/$photo")) {
+            $template->update(['photo' => $photo]);
+        }
     }
 }

@@ -11,7 +11,9 @@
     <div class="shell">
         <div class="footer-main">
             <div class="footer-identity">
-                <a class="brand porint-wordmark" href="{{ route($locale.'.home') }}" aria-label="PORINT · {{ __('studio.home') }}">PORINT</a>
+                <a class="footer-brand" href="{{ route($locale.'.home') }}" aria-label="{{ __('studio.brand') }} · {{ __('studio.home') }}">
+                    <img src="{{ asset('zagh/raven-logo.webp') }}" alt="" width="148" height="147" loading="lazy">
+                </a>
                 <p>{{ __('studio.print_studio') }}</p>
                 <nav class="footer-nav" aria-label="{{ __('studio.footer.navigation') }}">
                     <a href="{{ route($locale.'.catalog') }}">{{ __('studio.catalog') }}</a>

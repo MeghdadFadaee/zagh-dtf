@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title }} · PORINT</title>
+    <title>{{ $title }} · {{ __('studio.brand') }}</title>
     <meta name="description" content="{{ $description }}">
     @if ($draft ?? false)
         <meta name="robots" content="noindex, nofollow">
@@ -15,8 +15,8 @@
         <link rel="alternate" hreflang="x-default" href="{{ $alternates['fa'] }}">
         <meta name="robots" content="max-image-preview:large">
         <meta property="og:type" content="{{ $shareType ?? 'website' }}">
-        <meta property="og:site_name" content="PORINT">
-        <meta property="og:title" content="{{ $title }} · PORINT">
+        <meta property="og:site_name" content="{{ __('studio.brand') }}">
+        <meta property="og:title" content="{{ $title }} · {{ __('studio.brand') }}">
         <meta property="og:description" content="{{ $description }}">
         <meta property="og:url" content="{{ $alternates[$locale] }}">
         <meta property="og:locale" content="{{ $locale === 'fa' ? 'fa_IR' : 'en_US' }}">
@@ -30,15 +30,18 @@
     @endif
     <link rel="preload" href="{{ asset('fonts/vazirmatn.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ asset('fonts/studio-font.css') }}">
-    <link rel="stylesheet" href="{{ asset('porint/wordmark.css') }}">
-    <link rel="icon" href="{{ asset('porint/favicon.png') }}" type="image/png">
+    <link rel="stylesheet" href="{{ asset('zagh/wordmark.css') }}">
+    <link rel="icon" href="{{ asset('zagh/favicon.png') }}" type="image/png">
     @vite(['resources/css/studio.css', 'resources/js/preview.ts'])
 </head>
 <body>
     <a class="skip-link" href="#content">{{ $locale === 'fa' ? 'رفتن به محتوا' : 'Skip to content' }}</a>
     <header class="site-header">
         <div class="shell masthead">
-            <a class="brand porint-wordmark" href="{{ route($locale.'.home') }}" aria-label="PORINT · {{ __('studio.home') }}">PORINT</a>
+            <a class="zagh-wordmark" href="{{ route($locale.'.home') }}" aria-label="{{ __('studio.brand') }} · {{ __('studio.home') }}">
+                <img src="{{ asset('zagh/favicon.png') }}" alt="" width="42" height="42">
+                <span>{{ __('studio.brand') }}</span>
+            </a>
             <nav aria-label="{{ $locale === 'fa' ? 'منوی اصلی' : 'Main menu' }}">
                 <a href="{{ route($locale.'.catalog') }}">{{ __('studio.catalog') }}</a>
                 <a href="{{ route($locale.'.guides') }}">{{ __('studio.guides') }}</a>
