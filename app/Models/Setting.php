@@ -21,6 +21,12 @@ class Setting extends Model
         return ['value' => 'json'];
     }
 
+    /** @return array<string, mixed> */
+    public static function studioInformation(): array
+    {
+        return static::read(self::STUDIO_PUBLIC_INFORMATION) ?? [];
+    }
+
     public static function read(string $key, mixed $default = null): mixed
     {
         $setting = static::query()->find($key);

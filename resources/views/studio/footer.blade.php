@@ -59,7 +59,6 @@
                     <h2>{{ __('studio.footer.social_links') }}</h2>
                     <ul class="footer-social-links" role="list">
                         @foreach ($socialLinks as $link)
-                            @php($label = $locale === 'fa' && filled($link['label_fa'] ?? null) ? $link['label_fa'] : $link['label'])
                             <li>
                                 <a href="{{ $link['url'] }}">
                                     @if (filled($link['icon'] ?? null))
@@ -67,7 +66,7 @@
                                     @else
                                         @include('studio.social-icon', ['platform' => $link['platform'] ?? null])
                                     @endif
-                                    <bdi>{{ $label }}</bdi>
+                                    <bdi>{{ $link['label'] }}</bdi>
                                 </a>
                             </li>
                         @endforeach

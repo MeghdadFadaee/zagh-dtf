@@ -583,7 +583,7 @@ class ZaghStudioTest extends TestCase
             ->assertSee('رفتن به محتوای اصلی')
             ->assertSee('پروفایل')
             ->assertSee('طرح‌ها')
-            ->assertSee('پاورقی سایت')
+            ->assertSee('تنظیمات استودیو')
             ->assertSeeInOrder([
                 'class="fi-topbar-start"',
                 'class="zagh-wordmark"',

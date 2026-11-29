@@ -17,8 +17,8 @@ class SocialLinks
         'whatsapp' => ['https://wa.me/', '/\A\+?[1-9][0-9]{6,14}\z/'],
     ];
 
-    /** @return list<array{label: string, url: string, platform?: string, label_fa?: ?string, icon?: ?string}> */
-    public static function forFooter(array $settings): array
+    /** @return list<array{label: string, url: string, platform?: string, icon?: ?string}> */
+    public static function fromSettings(array $settings, string $locale): array
     {
         $links = [];
 
@@ -27,14 +27,23 @@ class SocialLinks
 
             if (filled($identifier)) {
                 $links[] = [
-                    'label' => __("studio.footer.platforms.$platform"),
+                    'label' => __("studio.social_platforms.$platform", locale: $locale),
                     'url' => $prefix.rawurlencode(ltrim($identifier, '@+')),
                     'platform' => $platform,
                 ];
             }
         }
 
-        return [...$links, ...($settings['social_links'] ?? [])];
+        foreach ($settings['social_links'] ?? [] as $link) {
+            $label = $link["label_$locale"] ?? null;
+            $links[] = [
+                'label' => filled($label) ? $label : $link['label'],
+                'url' => $link['url'],
+                'icon' => $link['icon'] ?? null,
+            ];
+        }
+
+        return $links;
     }
 
     /** @return list<string> */

@@ -44,7 +44,7 @@ Open `/studio` on your local site. In **طرح‌ها**, add a transparent PNG, 
 
 In **مجموعه‌ها**, staff can create, review, edit, and publish bilingual collections and their cover images. Unpublishing a collection hides its designs until it is published again. Move or delete its designs before deleting the collection. In **قالب‌های لباس**, staff can manage blank garment photos, image scale, and print placements. Run `php artisan migrate` on existing installations to add the unique garment-variant index.
 
-In **پاورقی سایت**, set the shared studio phone numbers, email, and postal code. Enter the address, additional contact information, and licensing text in the **فارسی** and **انگلیسی** tabs. Saving updates the public footer immediately. Empty fields stay hidden.
+In **تنظیمات استودیو** (Studio Settings), manage the studio’s phone numbers, email, postal code, and social links. Enter addresses, contact notes, and licensing text in the **فارسی** and **انگلیسی** tabs. The public footer uses these shared settings and hides empty fields.
 
 The **داشبورد** shows catalog totals, designs by collection, recent edits, and design-page views over the last 14 days. Views count successful public design-page GET requests, including reloads and automated requests. The Persian and English pages share a counter. Counts are stored by design and Tehran calendar day, with no visitor identifiers. Run `php artisan migrate` on an existing installation to start counting views.
 

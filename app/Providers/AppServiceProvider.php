@@ -24,8 +24,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::composer('studio.footer', function (ViewContract $view): void {
-            $settings = Setting::read(Setting::STUDIO_PUBLIC_INFORMATION, []);
-            $view->with(['studioInformation' => $settings, 'socialLinks' => SocialLinks::forFooter($settings)]);
+            $settings = Setting::studioInformation();
+            $view->with([
+                'studioInformation' => $settings,
+                'socialLinks' => SocialLinks::fromSettings($settings, app()->getLocale()),
+            ]);
         });
     }
 }

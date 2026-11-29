@@ -4,7 +4,7 @@
 
         <div>
             <x-filament::button type="submit">
-                {{ __('admin.footer.save') }}
+                {{ __('admin.settings.save') }}
             </x-filament::button>
         </div>
     </form>

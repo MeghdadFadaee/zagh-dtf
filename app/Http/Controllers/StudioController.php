@@ -118,7 +118,7 @@ class StudioController extends Controller
     public function socialIcon(string $file): BinaryFileResponse
     {
         $path = SocialLinks::ICON_DIRECTORY.'/'.$file;
-        $settings = Setting::read(Setting::STUDIO_PUBLIC_INFORMATION, []);
+        $settings = Setting::studioInformation();
         abort_unless(in_array($path, SocialLinks::iconPaths($settings), true), 404);
 
         return $this->serveWebp($path, $file, SocialLinks::ICON_DIRECTORY);
