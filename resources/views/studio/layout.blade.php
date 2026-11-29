@@ -31,7 +31,7 @@
     <link rel="preload" href="{{ asset('fonts/vazirmatn.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ asset('fonts/studio-font.css') }}">
     <link rel="stylesheet" href="{{ asset('zagh/wordmark.css') }}">
-    <link rel="icon" href="{{ asset('zagh/favicon.png') }}" type="image/png">
+    <link rel="icon" href="{{ asset('zagh/raven-favicon.png') }}" type="image/png">
     @vite(['resources/css/studio.css', 'resources/js/preview.ts'])
 </head>
 <body>

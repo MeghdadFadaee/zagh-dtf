@@ -34,7 +34,7 @@ class StudioPanelProvider extends PanelProvider
             ->brandName(fn () => __('admin.brand'))
             ->brandLogo(fn () => view('filament.studio-logo'))
             ->brandLogoHeight('2.375rem')
-            ->favicon(fn () => asset('zagh/favicon.png'))
+            ->favicon(fn () => asset('zagh/raven-favicon.png'))
             ->font('Vazirmatn', fn () => asset('fonts/studio-font.css'), LocalFontProvider::class)
             ->assets([Css::make('zagh-wordmark', asset('zagh/wordmark.css'))])
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.dashboard-charts'), scopes: Dashboard::class)

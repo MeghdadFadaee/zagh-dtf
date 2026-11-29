@@ -163,6 +163,7 @@ class ZaghStudioTest extends TestCase
             ->assertSee('lang="fa" dir="rtl"', escape: false)
             ->assertSee('یه طرح تازه')
             ->assertSee('property="og:site_name" content="زاغ"', escape: false)
+            ->assertSee('<link rel="icon" href="'.asset('zagh/raven-favicon.png').'"', escape: false)
             ->assertSee('/zagh/favicon.png')
             ->assertSee('/zagh/hero.webp')
             ->assertSee('class="hero-caption" dir="rtl">تصویرسازی «رز و خار»', escape: false)
@@ -171,6 +172,7 @@ class ZaghStudioTest extends TestCase
         $this->get('/en')
             ->assertOk()
             ->assertSee('property="og:site_name" content="Zagh"', escape: false)
+            ->assertSee('<link rel="icon" href="'.asset('zagh/raven-favicon.png').'"', escape: false)
             ->assertSee('class="hero-caption" dir="ltr">Rose &amp; Thorn styling mockup', escape: false);
 
         $design = Design::firstOrFail();
@@ -571,6 +573,7 @@ class ZaghStudioTest extends TestCase
             ->assertSeeInOrder(['<html', 'lang="fa"', 'dir="rtl"'], escape: false)
             ->assertSee('ورود به حساب کاربری')
             ->assertSee('استودیو زاغ')
+            ->assertSee('<link rel="icon" href="'.asset('zagh/raven-favicon.png').'"', escape: false)
             ->assertSee('/zagh/favicon.png')
             ->assertSee('class="zagh-wordmark"', escape: false)
             ->assertSee('/zagh/wordmark.css');
