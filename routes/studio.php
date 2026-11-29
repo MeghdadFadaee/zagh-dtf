@@ -25,5 +25,7 @@ Route::get('/collection-covers/{id}/{file}', [StudioController::class, 'collecti
     ->whereNumber('id')->name('collection.cover');
 Route::get('/garment-photos/{id}/{file}', [StudioController::class, 'garmentPhoto'])
     ->whereNumber('id')->name('garment.photo');
+Route::get('/social-icons/{file}', [StudioController::class, 'socialIcon'])
+    ->where('file', '[0-9a-f-]{36}\.webp')->name('social.icon');
 Route::get('/robots.txt', [StudioController::class, 'robots'])->name('robots');
 Route::get('/sitemap.xml', [StudioController::class, 'sitemap'])->name('sitemap');

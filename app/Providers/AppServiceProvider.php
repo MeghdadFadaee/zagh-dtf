@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Setting;
+use App\Support\SocialLinks;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -23,7 +24,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::composer('studio.footer', function (ViewContract $view): void {
-            $view->with('studioInformation', Setting::read(Setting::STUDIO_PUBLIC_INFORMATION, []));
+            $settings = Setting::read(Setting::STUDIO_PUBLIC_INFORMATION, []);
+            $view->with(['studioInformation' => $settings, 'socialLinks' => SocialLinks::forFooter($settings)]);
         });
     }
 }

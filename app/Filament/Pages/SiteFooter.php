@@ -3,8 +3,11 @@
 namespace App\Filament\Pages;
 
 use App\Models\Setting;
+use App\Support\CatalogImage;
+use App\Support\SocialLinks;
 use BackedEnum;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -15,6 +18,10 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Attributes\Computed;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Throwable;
 
 class SiteFooter extends Page
 {
@@ -65,6 +72,34 @@ class SiteFooter extends Page
                         ->addActionLabel(__('admin.footer.add_phone_number'))
                         ->columnSpanFull(),
                 ])->columns(2),
+            Section::make(__('admin.footer.social_links'))
+                ->schema([
+                    ...$this->socialProfileFields(),
+                    Repeater::make('social_links')
+                        ->label(__('admin.footer.additional_links'))
+                        ->schema([
+                            TextInput::make('label')->label(__('admin.footer.social_link_label'))->trim()->required()->maxLength(80)
+                                ->extraInputAttributes(['dir' => 'auto']),
+                            TextInput::make('label_fa')->label(__('admin.footer.social_link_label_fa'))->trim()->maxLength(80)
+                                ->extraInputAttributes(['lang' => 'fa', 'dir' => 'rtl']),
+                            TextInput::make('url')->label(__('admin.footer.social_link_url'))->url()->rule('url:http,https')
+                                ->trim()->required()->maxLength(2048)
+                                ->extraInputAttributes(['dir' => 'ltr'])
+                                ->columnSpanFull(),
+                            FileUpload::make('icon')->label(__('admin.footer.social_link_icon'))
+                                ->helperText(__('admin.footer.social_link_icon_hint'))
+                                ->image()->acceptedFileTypes(CatalogImage::MIME_TYPES)->maxSize(512)
+                                ->rule('dimensions:max_width=512,max_height=512')
+                                ->disk('local')->visibility('private')->storeFiles(false)
+                                ->preventFilePathTampering(allowFilePathUsing: fn (string $file): bool => in_array($file, $this->savedSocialIconPaths, true))
+                                ->columnSpanFull(),
+                        ])
+                        ->columns(2)
+                        ->defaultItems(0)
+                        ->reorderableWithButtons()
+                        ->addActionLabel(__('admin.footer.add_social_link'))
+                        ->columnSpanFull(),
+                ])->columns(2),
             Tabs::make(__('admin.footer.languages'))->tabs([
                 Tab::make(__('admin.languages.fa'))->schema($this->localizedFields('fa', 'rtl')),
                 Tab::make(__('admin.languages.en'))->schema($this->localizedFields('en', 'ltr')),
@@ -72,11 +107,61 @@ class SiteFooter extends Page
         ])->statePath('data');
     }
 
-    public function save(): void
+    /** @return list<string> */
+    #[Computed]
+    public function savedSocialIconPaths(): array
     {
-        Setting::write(Setting::STUDIO_PUBLIC_INFORMATION, $this->form->getState());
+        return SocialLinks::iconPaths(Setting::read(Setting::STUDIO_PUBLIC_INFORMATION, []));
+    }
+
+    public function save(CatalogImage $images): void
+    {
+        $data = $this->form->getState();
+        $createdIcons = [];
+
+        try {
+            foreach ($data['social_links'] as $index => $link) {
+                $upload = $link['icon'] ?? null;
+
+                if ($upload instanceof TemporaryUploadedFile) {
+                    $icon = $images->prepareFromPath($upload->getRealPath(), SocialLinks::ICON_DIRECTORY, 'data.social_links')['path'];
+                    $createdIcons[] = $icon;
+                    $data['social_links'][$index]['icon'] = $icon;
+                } elseif ($upload === null) {
+                    unset($data['social_links'][$index]['icon']);
+                }
+            }
+
+            Setting::write(Setting::STUDIO_PUBLIC_INFORMATION, $data);
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete($createdIcons);
+
+            throw $exception;
+        }
+
+        if ($createdIcons !== []) {
+            unset($this->savedSocialIconPaths);
+            $this->form->fill($data);
+        }
 
         Notification::make()->title(__('admin.footer.saved'))->success()->send();
+    }
+
+    /** @return list<TextInput> */
+    private function socialProfileFields(): array
+    {
+        $fields = [];
+
+        foreach (SocialLinks::PLATFORMS as $platform => [$prefix, $pattern]) {
+            $fields[] = TextInput::make("social_profiles.$platform")
+                ->label(__("admin.footer.social_profiles.$platform"))
+                ->prefix($prefix)
+                ->extraAttributes(['dir' => 'ltr'])
+                ->trim()->maxLength(100)->regex($pattern)
+                ->extraInputAttributes(['autocapitalize' => 'none', 'spellcheck' => 'false']);
+        }
+
+        return $fields;
     }
 
     private function localizedFields(string $locale, string $direction): array

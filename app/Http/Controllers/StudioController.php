@@ -7,11 +7,14 @@ use App\Models\Design;
 use App\Models\DesignDailyView;
 use App\Models\GarmentTemplate;
 use App\Models\LocalizedContent;
+use App\Models\Setting;
 use App\Support\GarmentPreview;
+use App\Support\SocialLinks;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use XMLWriter;
 
 class StudioController extends Controller
@@ -110,6 +113,15 @@ class StudioController extends Controller
         $template = GarmentTemplate::findOrFail($id);
 
         return $this->serveWebp($template->photo, $file, GarmentTemplate::PHOTO_DIRECTORY);
+    }
+
+    public function socialIcon(string $file): BinaryFileResponse
+    {
+        $path = SocialLinks::ICON_DIRECTORY.'/'.$file;
+        $settings = Setting::read(Setting::STUDIO_PUBLIC_INFORMATION, []);
+        abort_unless(in_array($path, SocialLinks::iconPaths($settings), true), 404);
+
+        return $this->serveWebp($path, $file, SocialLinks::ICON_DIRECTORY);
     }
 
     public function draft(int $id, string $locale, GarmentPreview $preview): Response

@@ -53,6 +53,27 @@
                     @endif
                 </section>
             @endif
+
+            @if ($socialLinks)
+                <section class="footer-section">
+                    <h2>{{ __('studio.footer.social_links') }}</h2>
+                    <ul class="footer-social-links" role="list">
+                        @foreach ($socialLinks as $link)
+                            @php($label = $locale === 'fa' && filled($link['label_fa'] ?? null) ? $link['label_fa'] : $link['label'])
+                            <li>
+                                <a href="{{ $link['url'] }}">
+                                    @if (filled($link['icon'] ?? null))
+                                        <img src="{{ route('social.icon', ['file' => basename($link['icon'])]) }}" alt="" width="18" height="18" loading="lazy">
+                                    @else
+                                        @include('studio.social-icon', ['platform' => $link['platform'] ?? null])
+                                    @endif
+                                    <bdi>{{ $label }}</bdi>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
         </div>
 
         @if (filled($licensing))

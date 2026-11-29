@@ -12,8 +12,13 @@ class CatalogImage
 
     public function prepare(string $original, string $directory, string $field, bool $square = false): array
     {
+        return $this->prepareFromPath(Storage::disk('local')->path($original), $directory, $field, $square);
+    }
+
+    /** @return array{path: string, width: int} */
+    public function prepareFromPath(string $source, string $directory, string $field, bool $square = false): array
+    {
         $disk = Storage::disk('local');
-        $source = $disk->path($original);
         $info = is_file($source) ? @getimagesize($source) : false;
         if (! $info || ! in_array($info['mime'], self::MIME_TYPES, true)
             || max($info[0], $info[1]) > 4096 || filesize($source) > 12 * 1024 * 1024) {
