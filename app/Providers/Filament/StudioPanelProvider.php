@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Resources\SupportConversations\Pages\ViewSupportConversation;
 use App\Http\Middleware\SetStudioLocale;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
@@ -38,6 +39,7 @@ class StudioPanelProvider extends PanelProvider
             ->font('Vazirmatn', fn () => asset('fonts/studio-font.css'), LocalFontProvider::class)
             ->assets([Css::make('zagh-wordmark', asset('zagh/wordmark.css'))])
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.dashboard-charts'), scopes: Dashboard::class)
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.store.conversation-styles'), scopes: ViewSupportConversation::class)
             ->renderHook(PanelsRenderHook::SCRIPTS_BEFORE, fn () => view('filament.request-messages'))
             ->colors([
                 'primary' => '#ad263f',

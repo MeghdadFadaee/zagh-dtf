@@ -18,6 +18,8 @@
                 <nav class="footer-nav" aria-label="{{ __('studio.footer.navigation') }}">
                     <a href="{{ route($locale.'.catalog') }}">{{ __('studio.catalog') }}</a>
                     <a href="{{ route($locale.'.guides') }}">{{ __('studio.guides') }}</a>
+                    <a href="{{ route($locale.'.store.login', ['next' => 'support']) }}">{{ __('store.contact') }}</a>
+                    <a href="{{ route($locale.'.store.cart') }}">{{ __('store.cart') }}</a>
                 </nav>
             </div>
 

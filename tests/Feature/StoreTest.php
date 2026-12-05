@@ -1,0 +1,510 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Pages\StoreSettings as SettingsPage;
+use App\Filament\Resources\Collections\Pages\EditCollection;
+use App\Filament\Resources\Orders\Pages\ViewOrder;
+use App\Filament\Resources\SupportConversations\Pages\ViewSupportConversation;
+use App\Models\Collection;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\OrderStatus;
+use App\Models\Setting;
+use App\Models\StoreSms;
+use App\Models\SupportAttachment;
+use App\Models\User;
+use App\Support\StoreOrderService;
+use App\Support\StoreSettings;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as GatewayRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class StoreTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const CUSTOMER_PHONE = '+989121234567';
+
+    private const ADMIN_PHONE = '+989129876543';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->withoutMiddleware(InvokeDeferredCallbacks::class);
+        Http::preventStrayRequests();
+        Storage::fake('local');
+        config([
+            'services.android_sms_gateway.url' => 'https://sms.test',
+            'services.android_sms_gateway.key' => 'fixture-key',
+        ]);
+        StoreSettings::saveAdminSmsRecipients([self::ADMIN_PHONE]);
+        Setting::write(StoreSettings::KEY, [
+            'card_number' => '1234567890123456',
+            'cardholder' => 'Studio Fixture',
+            'shipping_toman' => 30_000,
+        ]);
+    }
+
+    public function test_guest_checks_out_past_otp_and_can_submit_receipt_once(): void
+    {
+        $collection = $this->collection();
+        $this->get(route('en.collection', $collection->slug_en))
+            ->assertOk()->assertHeaderMissing('Set-Cookie')->assertSee('Add to cart');
+        $this->post(route('en.store.cart.add', ['collection' => $collection->id, 'next' => 'checkout']))
+            ->assertRedirect(route('en.store.checkout'));
+        $this->get(route('en.store.checkout'))->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('Delivery details')->assertSee('Card-to-card transfer')->assertDontSee('Studio Fixture');
+
+        $this->patch(route('en.store.cart.update', $collection->id), ['quantity' => 2])->assertRedirect(route('en.store.cart'));
+        $this->post(route('en.store.review'), ['address' => $this->address(), 'save_address' => 1])->assertRedirect();
+        $token = session('checkout.review.token');
+        $this->post(route('en.store.place'), compact('token'))->assertRedirect(route('en.store.checkout'));
+        $this->assertDatabaseCount('orders', 0);
+        $this->get(route('en.store.checkout'))->assertSee('Verify your mobile to place the order');
+
+        $code = null;
+        Http::fake(['sms.test/api/v1/sms/send' => function (GatewayRequest $request) use (&$code) {
+            preg_match('/[0-9]{6}/', $request['message'], $matches);
+            $code = $matches[0];
+
+            return Http::response(['data' => ['id' => 'verification-fixture']], 202);
+        }]);
+        $this->post(route('en.store.otp.send'), ['phone' => '۰۹۱۲۱۲۳۴۵۶۷', 'next' => 'checkout'])
+            ->assertRedirect(route('en.store.checkout'));
+        Http::assertSent(fn (GatewayRequest $request): bool => $request->hasHeader('Authorization', 'Bearer fixture-key') && $request['to'] === self::CUSTOMER_PHONE);
+        $this->assertNotSame($code, session('customer_otp.hash'));
+        $this->from(route('en.store.checkout'))->post(route('en.store.otp.verify'), ['code' => '000000', 'next' => 'checkout'])
+            ->assertSessionHasErrors('code')->assertSessionMissing('_old_input.code');
+        $this->post(route('en.store.otp.verify'), ['code' => $code, 'next' => 'checkout'])
+            ->assertRedirect(route('en.store.checkout'))->assertSessionMissing('customer_otp');
+        $this->assertAuthenticated('customer');
+
+        $this->post(route('en.store.place'), compact('token'))->assertRedirect();
+        $order = Order::query()->sole();
+        $this->post(route('en.store.place'), compact('token'))->assertRedirect(route('en.store.order', $order));
+        $this->assertSame(230_000, $order->total_toman);
+        $this->assertSame('1234567890', $order->shipping_address['postal_code']);
+        $this->assertSame($order->shipping_address, $order->customer->address);
+        $this->assertSame(1, $collection->fresh()->stock);
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('store_sms', 2);
+        $this->get(route('en.store.order', $order))->assertOk()->assertSee('Studio Fixture')->assertSee('Submit receipt');
+        $this->get(route('fa.store.order', $order))->assertOk()->assertSee('پرداخت کارت‌به‌کارت');
+
+        $this->from(route('en.store.order', $order))->post(route('en.store.receipt', $order), [])->assertSessionHasErrors('receipt_text');
+        $this->post(route('en.store.receipt', $order), [
+            'receipt_image' => UploadedFile::fake()->image('receipt.png', 100, 100),
+        ])->assertRedirect(route('en.store.order', $order));
+        $this->assertSame(OrderStatus::UnderReview, $order->refresh()->status);
+        Storage::disk('local')->assertExists($order->payment->receipt_image);
+        $this->get(route('en.store.receipt.image', $order))->assertDownload('zagh-receipt.webp');
+        $this->from(route('en.store.order', $order))->post(route('en.store.receipt', $order), ['receipt_text' => 'duplicate'])
+            ->assertSessionHasErrors('status');
+        $this->assertDatabaseCount('store_sms', 4);
+    }
+
+    public function test_shoppers_can_add_multiple_collections_and_manage_cart_across_locales(): void
+    {
+        $collection = $this->collection();
+        $second = $collection->replicate()->fill([
+            'slug_en' => 'second-collection',
+            'slug_fa' => 'مجموعه-دوم',
+            'name_en' => 'Second collection',
+            'name_fa' => 'مجموعهٔ دوم',
+            'price_toman' => 50000,
+        ]);
+        $second->save();
+
+        $this->get(route('en.catalog'))->assertOk()->assertHeaderMissing('Set-Cookie')
+            ->assertSee(route('en.store.cart'))->assertSee(route('en.store.cart.confirm', $collection->id));
+        $this->get(route('en.store.cart.confirm', $collection->id))->assertOk()->assertSessionMissing('checkout.cart');
+        $this->getJson(route('en.store.cart.confirm', $collection->id))->assertOk()
+            ->assertJsonStructure(['token'])->assertSessionMissing('checkout.cart');
+
+        $this->post(route('en.store.cart.add', $collection->id))->assertRedirect(route('en.store.cart'));
+        $this->post(route('fa.store.cart.add', $second->id))->assertRedirect(route('fa.store.cart'));
+        $this->post(route('en.store.cart.add', $collection->id))->assertRedirect(route('en.store.cart'));
+        $this->get(route('en.store.cart'))->assertOk()
+            ->assertSee('Second collection')->assertSee('280,000')->assertSee('Proceed to checkout');
+        $this->get(route('fa.store.cart'))->assertOk()->assertSee('مجموعهٔ دوم');
+
+        $this->from(route('en.store.cart'))->patch(route('en.store.cart.update', $collection->id), ['quantity' => 4])
+            ->assertSessionHasErrors('quantity')->assertSessionHas('checkout.cart.'.$collection->id, 2);
+        $this->patch(route('en.store.cart.update', $collection->id), ['quantity' => 1])->assertRedirect(route('en.store.cart'));
+        $this->patch(route('en.store.cart.update', $second->id), ['remove' => 1])->assertRedirect(route('en.store.cart'));
+        $this->get(route('en.store.cart'))->assertDontSee('Second collection')->assertSee('130,000');
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_practice_checkout_verifies_a_real_mobile_and_submits_status_sms_without_a_destination_card(): void
+    {
+        Setting::write(StoreSettings::KEY, [
+            'demo' => true, 'card_number' => '0000000000000000', 'cardholder' => 'Zagh Demo', 'shipping_toman' => 35000,
+        ]);
+        $this->assertFalse(StoreSettings::acceptsOrders(StoreSettings::checkout()));
+        $this->app->detectEnvironment(fn (): string => 'local');
+        $this->withHeader('Sec-Fetch-Site', 'same-origin');
+        $this->withMiddleware(InvokeDeferredCallbacks::class);
+
+        $code = null;
+        Http::fake(['sms.test/api/v1/sms/send' => function (GatewayRequest $request) use (&$code) {
+            if (preg_match('/verification code: ([0-9]{6})/', $request['message'], $matches)) {
+                $code = $matches[1];
+            }
+
+            return Http::response(['data' => ['id' => 'practice-fixture']], 202);
+        }]);
+
+        $collection = $this->collection();
+        $this->post(route('en.store.cart.add', ['collection' => $collection->id, 'next' => 'checkout']))->assertRedirect();
+        $this->post(route('en.store.review'), ['address' => $this->address()])->assertRedirect();
+        $this->get(route('en.store.checkout'))->assertSee('Test store');
+        $this->from(route('en.store.checkout'))->post(route('en.store.otp.send'), ['phone' => StoreSettings::LEGACY_DEMO_PHONE])
+            ->assertSessionHasErrors('phone');
+        $this->post(route('en.store.otp.send'), ['phone' => self::CUSTOMER_PHONE, 'next' => 'checkout'])->assertRedirect();
+        $this->post(route('en.store.otp.verify'), ['code' => $code, 'next' => 'checkout'])->assertRedirect();
+        $this->post(route('en.store.place'), ['token' => session('checkout.review.token')])->assertRedirect();
+
+        $order = Order::query()->sole();
+        $this->get(route('en.store.order', $order))->assertOk()->assertSee('practice order')->assertDontSee('Zagh Demo');
+        $this->post(route('en.store.receipt', $order), ['receipt_text' => 'Sample receipt'])->assertRedirect();
+        $this->assertSame(OrderStatus::UnderReview, $order->fresh()->status);
+
+        $this->app->detectEnvironment(fn (): string => 'testing');
+        $this->actingAs(User::factory()->create(['is_staff' => true]), 'web');
+        Filament::setCurrentPanel(Filament::getPanel('studio'));
+        Livewire::test(ViewOrder::class, ['record' => $order->number])
+            ->assertSee(__('store.admin.demo_sms_enabled'))
+            ->callAction('advance', ['status' => OrderStatus::Approved->value])
+            ->assertHasNoActionErrors();
+        $this->assertSame(OrderStatus::Approved, $order->fresh()->status);
+        $this->assertDatabaseCount('store_sms', 6);
+        app(DeferredCallbackCollection::class)->invoke();
+        $this->assertSame(6, StoreSms::query()->where('state', 'accepted')->count());
+        Http::assertSent(fn (GatewayRequest $request): bool => $request['to'] === self::CUSTOMER_PHONE && str_contains($request['message'], 'Payment approved'));
+        Http::assertSent(fn (GatewayRequest $request): bool => $request['to'] === self::ADMIN_PHONE && str_contains($request['message'], OrderStatus::Approved->label('fa')));
+        Http::assertSentCount(7);
+        $this->get(route('en.store.cart'))->assertSee('Your cart is empty');
+    }
+
+    public function test_customer_cannot_access_another_order_or_staff_panel_and_can_update_profile(): void
+    {
+        $otherOrder = Order::factory()->create();
+        $customer = Customer::factory()->create();
+
+        $this->get(route('en.store.support'))->assertRedirect(route('en.store.login', ['next' => 'support']));
+        $this->actingAs($customer, 'customer');
+        $this->get(route('en.store.order', $otherOrder))->assertNotFound();
+        $this->get(route('en.store.receipt.image', $otherOrder))->assertNotFound();
+        $this->post(route('en.store.order.message', $otherOrder), ['body' => 'Unauthorized'])->assertNotFound();
+        $this->get(route('studio.order.receipt', $otherOrder))->assertRedirect(route('filament.studio.auth.login'));
+        $this->get(route('en.store.account'))->assertOk();
+        $this->put(route('en.store.profile'), ['name' => 'New name', 'address' => $this->address()])
+            ->assertRedirect(route('en.store.account'));
+        $this->assertSame('New name', $customer->fresh()->name);
+        $this->assertSame('1234567890', $customer->fresh()->address['postal_code']);
+        $this->post(route('en.store.logout'))->assertRedirect(route('en.home'));
+        $this->assertGuest('customer');
+    }
+
+    public function test_changed_prices_require_a_new_review_and_unpaid_cancellation_restores_stock(): void
+    {
+        $collection = $this->collection();
+        $this->actingAs(Customer::factory()->create(), 'customer');
+        $this->post(route('fa.store.cart.add', ['collection' => $collection->id, 'next' => 'checkout']))->assertRedirect(route('fa.store.checkout'));
+        $this->post(route('fa.store.review'), ['address' => $this->address()])->assertRedirect();
+        $token = session('checkout.review.token');
+        $collection->update(['price_toman' => 200_000]);
+
+        $this->from(route('fa.store.checkout'))->post(route('fa.store.place'), compact('token'))->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(3, $collection->fresh()->stock);
+
+        $this->post(route('fa.store.review'), ['address' => $this->address()])->assertRedirect();
+        $this->post(route('fa.store.place'), ['token' => session('checkout.review.token')])->assertRedirect();
+        $order = Order::query()->sole();
+        $this->assertSame(2, $collection->fresh()->stock);
+        $this->post(route('fa.store.cancel', $order))->assertRedirect(route('fa.store.order', $order));
+        $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
+        $this->assertSame(3, $collection->fresh()->stock);
+    }
+
+    public function test_customization_and_receipt_review_can_be_managed_in_the_staff_panel(): void
+    {
+        $collection = $this->collection();
+        $customer = Customer::factory()->create();
+        $this->actingAs($customer, 'customer');
+        $this->post(route('en.store.cart.add', ['collection' => $collection->id, 'next' => 'checkout']))->assertRedirect(route('en.store.checkout'));
+        $this->post(route('en.store.review'), ['address' => $this->address(), 'customization' => 'Two ink colors'])->assertRedirect();
+        $this->post(route('en.store.place'), ['token' => session('checkout.review.token')])->assertRedirect();
+        $order = Order::query()->sole();
+        $this->assertSame(OrderStatus::CustomizationReview, $order->status);
+        $this->get(route('en.store.order', $order))->assertSee('Two ink colors')->assertDontSee('Studio Fixture');
+        $this->actingAs(User::factory()->create(['is_staff' => true]), 'web');
+        Filament::setCurrentPanel(Filament::getPanel('studio'));
+
+        Livewire::test(ViewOrder::class, ['record' => $order->getRouteKey()])
+            ->assertSee('Two ink colors')->callAction('advance', [
+                'status' => 'awaiting_receipt', 'note' => 'Approved with an extra ink charge.', 'customization_toman' => 20_000,
+            ])->assertHasNoActionErrors();
+        $this->assertSame(OrderStatus::AwaitingReceipt, $order->refresh()->status);
+        $this->assertSame(150_000, $order->total_toman);
+        $this->get(route('en.store.order', $order))->assertSee('Studio Fixture')->assertSee('150,000');
+        $this->post(route('en.store.receipt', $order), ['receipt_text' => 'Transfer 415234'])->assertRedirect();
+
+        Livewire::test(ViewOrder::class, ['record' => $order->getRouteKey()])->assertSee('Transfer 415234')
+            ->callAction('advance', ['status' => 'receipt_rejected', 'note' => 'Reference does not match.'])
+            ->assertHasNoActionErrors();
+        $this->assertSame(OrderStatus::ReceiptRejected, $order->fresh()->status);
+        $this->post(route('en.store.receipt', $order), ['receipt_text' => 'Corrected transfer 555'])->assertRedirect();
+
+        $orders = app(StoreOrderService::class);
+        $staff = auth('web')->user();
+        $orders->advance($order->fresh(), OrderStatus::Approved, $staff);
+        $orders->advance($order->fresh(), OrderStatus::Preparing, $staff);
+        $orders->advance($order->fresh(), OrderStatus::Shipped, $staff, tracking: 'POST123456');
+        $orders->advance($order->fresh(), OrderStatus::Delivered, $staff);
+        $this->get(route('en.store.order', $order))->assertSee('POST123456')->assertSee('Delivered');
+        $this->assertSame(9, $order->events()->count());
+        $this->assertDatabaseCount('store_sms', 18);
+    }
+
+    public function test_stale_collection_edits_preserve_inventory_reserved_after_opening_the_form(): void
+    {
+        $collection = $this->collection();
+        $this->actingAs(User::factory()->create(['is_staff' => true]), 'web');
+        Filament::setCurrentPanel(Filament::getPanel('studio'));
+
+        $editor = Livewire::test(EditCollection::class, ['record' => $collection->id]);
+        $collection->decrement('stock');
+        $editor->fillForm(['description_en' => 'Updated copy'])->call('save')->assertHasNoFormErrors();
+        $this->assertSame(2, $collection->fresh()->stock);
+        $this->assertSame('Updated copy', $collection->fresh()->description_en);
+
+        $collection->decrement('stock');
+        $editor->fillForm(['stock' => 6])->call('save')->assertHasFormErrors(['stock']);
+        $this->assertSame(1, $collection->fresh()->stock);
+    }
+
+    public function test_staff_cannot_approve_a_replaced_receipt_from_an_old_order_view(): void
+    {
+        $order = Order::factory()->create();
+        $orders = app(StoreOrderService::class);
+        $orders->submitReceipt($order, 'Original transfer', null);
+        $staff = User::factory()->create(['is_staff' => true]);
+        $this->actingAs($staff, 'web');
+        Filament::setCurrentPanel(Filament::getPanel('studio'));
+
+        $oldView = Livewire::test(ViewOrder::class, ['record' => $order->number])->assertSee('Original transfer');
+        $orders->advance($order->fresh(), OrderStatus::ReceiptRejected, $staff, 'Incorrect reference');
+        $orders->submitReceipt($order->fresh(), 'Replacement transfer', null);
+        $oldView->callAction('advance', ['status' => OrderStatus::Approved->value]);
+
+        $this->assertSame(OrderStatus::UnderReview, $order->fresh()->status);
+        $this->assertSame('Replacement transfer', $order->fresh()->payment->receipt_text);
+    }
+
+    public function test_general_and_order_support_messages_are_private_and_replies_notify_the_customer(): void
+    {
+        $customer = Customer::factory()->create();
+        $order = Order::factory()->for($customer)->create();
+        $this->actingAs($customer, 'customer');
+        $this->post(route('fa.store.support.message'), ['body' => 'سفارش سفارشی می‌خواهم'])->assertRedirect();
+        $this->post(route('fa.store.order.message', $order), ['body' => 'سؤال دربارهٔ ارسال'])->assertRedirect();
+        $general = $customer->supportConversations()->whereNull('order_id')->sole();
+        $this->assertTrue($general->needs_reply);
+        $this->assertTrue($order->conversation->needs_reply);
+        $this->get(route('fa.store.support'))->assertSee('سفارش سفارشی می‌خواهم')->assertDontSee('سؤال دربارهٔ ارسال');
+        $this->get(route('fa.store.order', $order))->assertSee('سؤال دربارهٔ ارسال');
+
+        $this->actingAs(User::factory()->create(['is_staff' => true]), 'web');
+        Filament::setCurrentPanel(Filament::getPanel('studio'));
+
+        Livewire::test(ViewSupportConversation::class, ['record' => $general->getRouteKey()])
+            ->assertSee('سفارش سفارشی می‌خواهم')
+            ->callAction('reply', ['body' => 'لطفاً طرح دلخواه را توضیح دهید.'])->assertHasNoActionErrors();
+        $this->assertFalse($general->fresh()->needs_reply);
+        $this->get(route('fa.store.support'))->assertSee('لطفاً طرح دلخواه را توضیح دهید.');
+        $this->assertDatabaseCount('store_sms', 3);
+    }
+
+    public function test_customers_and_staff_can_exchange_private_support_files(): void
+    {
+        $customer = Customer::factory()->create();
+        $order = Order::factory()->for($customer)->create();
+        $this->actingAs($customer, 'customer');
+
+        $this->post(route('en.store.support.message'), [
+            'attachments' => [
+                UploadedFile::fake()->image('artwork.png'),
+                UploadedFile::fake()->createWithContent('details.txt', 'Print sizing questions'),
+            ],
+        ])->assertRedirect(route('en.store.support'));
+        $general = $customer->supportConversations()->whereNull('order_id')->sole();
+        $firstMessage = $general->messages()->sole();
+        $this->assertSame('', $firstMessage->body);
+        $this->assertSame(['artwork.png', 'details.txt'], $firstMessage->attachments->pluck('name')->all());
+
+        $file = $firstMessage->attachments->first();
+        Storage::disk('local')->assertExists($file->path);
+        $customerDownload = route('en.store.support.attachment', $file);
+        $staffDownload = route('studio.support.attachment', $file);
+        $this->get(route('en.store.support'))->assertSee($customerDownload)->assertSee('details.txt');
+        $this->get($customerDownload)->assertDownload('artwork.png')
+            ->assertHeader('Content-Type', 'application/octet-stream')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->get($staffDownload)->assertRedirect(route('filament.studio.auth.login'));
+
+        $this->post(route('en.store.order.message', $order), [
+            'body' => 'For this order',
+            'attachments' => [UploadedFile::fake()->image('order-art.png')],
+        ])->assertRedirect(route('en.store.order', $order).'#support');
+        $this->get(route('en.store.order', $order))->assertSee('order-art.png')->assertDontSee('details.txt');
+
+        $this->actingAs(Customer::factory()->create(), 'customer');
+        $this->get($customerDownload)->assertNotFound();
+        $this->actingAs(User::factory()->create(), 'web');
+        $this->get($staffDownload)->assertForbidden();
+
+        $this->actingAs(User::factory()->create(['is_staff' => true]), 'web');
+        Filament::setCurrentPanel(Filament::getPanel('studio'));
+
+        $this->get($staffDownload)->assertDownload('artwork.png');
+        Livewire::test(ViewSupportConversation::class, ['record' => $order->conversation->id])
+            ->assertSee('order-art.png')
+            ->callAction('reply', ['attachments' => [UploadedFile::fake()->image('proof.jpg')]])
+            ->assertHasNoActionErrors();
+
+        $proof = SupportAttachment::query()->latest('id')->firstOrFail();
+        $this->assertSame('proof.jpg', $proof->name);
+        $this->assertTrue($proof->message->from_staff);
+        $this->actingAs($customer, 'customer');
+        $this->get(route('en.store.order', $order))->assertSee('proof.jpg');
+        $this->get(route('fa.store.support.attachment', $proof))->assertDownload('proof.jpg');
+    }
+
+    public function test_support_rejects_empty_messages_and_unsupported_or_excess_attachments(): void
+    {
+        $this->actingAs(Customer::factory()->create(), 'customer');
+        $compose = route('en.store.support');
+        $send = route('en.store.support.message');
+
+        $this->from($compose)->post($send)->assertSessionHasErrors('body');
+        $this->from($compose)->post($send, [
+            'attachments' => [UploadedFile::fake()->createWithContent('art.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>')],
+        ])->assertSessionHasErrors('attachments.0');
+        $this->from($compose)->post($send, [
+            'attachments' => array_map(fn (int $number) => UploadedFile::fake()->image("image-{$number}.png"), range(1, 4)),
+        ])->assertSessionHasErrors('attachments');
+
+        $this->assertDatabaseCount('support_conversations', 0);
+        $this->assertDatabaseCount('order_messages', 0);
+        Storage::disk('local')->assertDirectoryEmpty('support-attachments');
+    }
+
+    public function test_staff_manage_sms_recipients_independently_of_practice_checkout_settings(): void
+    {
+        $settings = ['demo' => true, 'card_number' => '0000000000000000', 'cardholder' => 'Zagh Demo'];
+        Setting::write(StoreSettings::KEY, $settings);
+
+        $this->actingAs(User::factory()->create(['is_staff' => true]), 'web');
+        Filament::setCurrentPanel(Filament::getPanel('studio'));
+        $panel = Livewire::test(SettingsPage::class);
+        $panel->fillForm(['recipients' => [['phone' => '۰۹۱۲۹۸۷۶۵۴۳'], ['phone' => self::ADMIN_PHONE], ['phone' => '09121234567']]], 'smsForm')
+            ->call('saveSms')->assertHasNoFormErrors([], 'smsForm');
+
+        $this->assertSame([self::ADMIN_PHONE, self::CUSTOMER_PHONE], StoreSettings::adminSmsRecipients());
+        $this->assertSame($settings, Setting::read(StoreSettings::KEY));
+
+        $panel->fillForm(['recipients' => [['phone' => 'not-a-phone']]], 'smsForm')
+            ->call('saveSms')->assertHasFormErrors(['recipients.0.phone'], 'smsForm');
+        $this->assertSame([self::ADMIN_PHONE, self::CUSTOMER_PHONE], StoreSettings::adminSmsRecipients());
+
+        $panel->fillForm(['recipients' => []], 'smsForm')->call('saveSms')->assertHasNoFormErrors([], 'smsForm');
+        $this->assertSame([], StoreSettings::adminSmsRecipients());
+    }
+
+    public function test_store_settings_normalize_the_card_and_sms_submissions_are_not_repeated(): void
+    {
+        $staff = User::factory()->create(['is_staff' => true]);
+        $this->actingAs($staff, 'web');
+        Filament::setCurrentPanel(Filament::getPanel('studio'));
+        Livewire::test(SettingsPage::class)->fillForm([
+            'card_number' => '۱۲۳۴-۵۶۷۸-۹۰۱۲-۳۴۵۶', 'cardholder' => 'Zagh', 'shipping_toman' => 40000,
+        ])->call('save')->assertHasNoFormErrors();
+        $this->assertSame('1234567890123456', StoreSettings::checkout()['card_number']);
+        $this->assertSame(40000, StoreSettings::checkout()['shipping_toman']);
+
+        $order = Order::factory()->create(['payment_expires_at' => now()->subMinute()]);
+        app(StoreOrderService::class)->expirePending();
+        $this->assertSame(OrderStatus::Expired, $order->fresh()->status);
+
+        Http::fakeSequence('sms.test/api/v1/sms/send')
+            ->push(['data' => ['id' => 'order-event-fixture']], 202)
+            ->pushFailedConnection();
+        $this->artisan('zagh:store-sms')->assertSuccessful();
+        $this->artisan('zagh:store-sms')->assertSuccessful();
+        Http::assertSentCount(2);
+        $this->assertSame(['accepted', 'uncertain'], StoreSms::query()->orderBy('id')->pluck('state')->all());
+        $this->assertDatabaseHas('store_sms', ['gateway_id' => 'order-event-fixture']);
+    }
+
+    public function test_sms_health_reports_the_gateway_status_without_sending_a_message(): void
+    {
+        Http::fakeSequence('sms.test/api/v1/health')->pushStatus(401)->pushStatus(200);
+
+        $this->artisan('zagh:sms-health')->expectsOutputToContain('HTTP 401')->assertFailed();
+        $this->artisan('zagh:sms-health')->expectsOutputToContain('responded successfully')->assertSuccessful();
+
+        Http::assertSentCount(2);
+        Http::assertNotSent(fn (GatewayRequest $request): bool => $request->method() !== 'GET');
+    }
+
+    public function test_otp_is_limited_and_expires_without_creating_an_account(): void
+    {
+        Http::fake(['sms.test/api/v1/sms/send' => Http::response(['data' => ['id' => 'code-fixture']], 202)]);
+        $this->post(route('fa.store.otp.send'), ['phone' => self::CUSTOMER_PHONE])->assertRedirect();
+        $this->from(route('fa.store.login'))->post(route('fa.store.otp.send'), ['phone' => '09121234567'])->assertSessionHasErrors('phone');
+        $this->travel(6)->minutes();
+        $this->from(route('fa.store.login'))->post(route('fa.store.otp.verify'), ['code' => '123456'])->assertSessionHasErrors('code');
+        Http::assertSentCount(1);
+        $this->assertGuest('customer');
+        $this->assertDatabaseCount('customers', 0);
+    }
+
+    private function collection(): Collection
+    {
+        return Collection::query()->create([
+            'name_fa' => 'مجموعهٔ آزمایشی',
+            'name_en' => 'Test collection',
+            'slug_fa' => 'مجموعه-آزمایشی',
+            'slug_en' => 'test-collection',
+            'description_fa' => 'توضیحات',
+            'description_en' => 'Sample collection',
+            'price_toman' => 100_000,
+            'stock' => 3,
+            'published_at' => now(),
+        ]);
+    }
+
+    private function address(): array
+    {
+        return [
+            'recipient' => 'Recipient',
+            'province' => 'Tehran',
+            'city' => 'Tehran',
+            'street' => 'Example 25',
+            'postal_code' => '۱۲۳۴۵۶۷۸۹۰',
+        ];
+    }
+}

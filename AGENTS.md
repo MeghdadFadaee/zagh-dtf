@@ -1,7 +1,7 @@
 # Zagh project instructions
 
 - Zagh is a playful print studio. Showcase ready-to-apply heat-transfer artwork for clothing through collections, design pages, a garment preview, and application and care guides. Showcase the twelve Zagh transfer packs and the illustrative raven preview.
-- Keep public pages stateless and free of checkout, public accounts, public uploads, and visitor tracking. Dashboard traffic statistics may store aggregate counts of successful public design-page requests by design and day, without visitor identifiers or third-party analytics. Configure production infrastructure to honor the visitor-data policy.
+- Keep public catalog and guide requests stateless and free of visitor tracking. Checkout, mobile-verified customer accounts, private receipt uploads, and order support use separate session-backed routes. Dashboard traffic statistics may store aggregate counts of successful public design-page requests by design and day, without visitor identifiers or third-party analytics. Configure production infrastructure to honor the visitor-data policy.
 - Persian is the primary language and SEO priority. Render Persian RTL at the root and English LTR under /en, with a switch to the equivalent page, localized metadata, canonical URLs, reciprocal hreflang, and a sitemap of public content.
 - Use locally hosted Vazirmatn. Keep Zagh's ink, crimson, and paper palette. Give garment photography and artwork the editorial focus. Use the concept images as references and verify the actual interface at desktop and mobile widths.
 - Use Laravel, Blade, Vite, TypeScript, SQLite, and a private Filament panel. Reuse public preview rendering for staff drafts.

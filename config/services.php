@@ -14,6 +14,11 @@ return [
     |
     */
 
+    'android_sms_gateway' => [
+        'url' => env('GATEWAY_BASE_URL'),
+        'key' => env('GATEWAY_API_KEY'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

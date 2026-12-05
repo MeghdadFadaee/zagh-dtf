@@ -17,6 +17,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -54,6 +55,12 @@ class CollectionResource extends Resource
     {
         return $schema->components([
             ...CatalogCopy::fields(),
+            Section::make(__('store.checkout'))->schema([
+                TextInput::make('price_toman')->label(__('store.admin.catalog_price'))->helperText(__('store.admin.catalog_price_hint'))
+                    ->integer()->minValue(1)->maxValue(1000000000),
+                TextInput::make('stock')->label(__('store.admin.stock'))->helperText(__('store.admin.stock_hint'))
+                    ->integer()->minValue(0)->maxValue(1000000000),
+            ])->columns(2)->columnSpanFull(),
             Section::make(__('admin.collections.cover'))->schema([
                 FileUpload::make('cover_upload')->label(__('admin.collections.cover'))
                     ->disk('local')->directory('collection-originals')->visibility('private')->preventFilePathTampering()
@@ -83,6 +90,7 @@ class CollectionResource extends Resource
         return $table->columns([
             TextColumn::make('name_fa')->label(__('admin.languages.fa'))->searchable(),
             TextColumn::make('name_en')->label(__('admin.languages.en'))->searchable(),
+            TextColumn::make('price_toman')->label(__('store.admin.catalog_price'))->numeric(locale: 'fa')->sortable(),
             TextColumn::make('designs_count')->counts('designs')->label(__('admin.collections.design_count')),
             TextColumn::make('published_at')->label(__('admin.designs.published_at'))->dateTime()->placeholder(__('admin.designs.draft')),
         ])->recordUrl(fn (Collection $record) => self::getUrl('view', ['record' => $record]))->recordActions([

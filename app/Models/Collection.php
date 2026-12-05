@@ -8,6 +8,16 @@ class Collection extends LocalizedContent
 {
     public const COVER_DIRECTORY = 'collection-covers';
 
+    protected function casts(): array
+    {
+        return [...parent::casts(), 'price_toman' => 'integer', 'stock' => 'integer'];
+    }
+
+    public function isForSale(): bool
+    {
+        return $this->published_at?->lte(now()) === true && $this->price_toman > 0;
+    }
+
     public function designs(): HasMany
     {
         return $this->hasMany(Design::class);

@@ -3,7 +3,10 @@
     <section class="shell inner-page">
         <a class="text-link" href="{{ route($locale.'.catalog') }}">{{ __('studio.back_collections') }}</a>
         <div class="collection-feature">
-            <div><h1>{{ $title }}</h1><p>{{ $description }}</p></div>
+            <div>
+                <h1>{{ $title }}</h1><p>{{ $description }}</p>
+                @include('studio.store.collection-offer', ['buyNow' => true])
+            </div>
             @if ($collection->cover)
                 <img src="{{ $collection->coverUrl() }}" alt="{{ $title }}" width="1254" height="1254">
             @endif

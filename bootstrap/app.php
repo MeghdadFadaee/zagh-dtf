@@ -12,13 +12,19 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
-        then: fn () => Route::group([], base_path('routes/studio.php')),
+        then: function (): void {
+            Route::group([], base_path('routes/studio.php'));
+            Route::middleware('web')->group(base_path('routes/store.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(NoIndexStudio::class);
-        $middleware->redirectGuestsTo(fn () => route('filament.studio.auth.login'));
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->routeIs('*.store.*')
+            ? route(str($request->route()->getName())->before('.').'.store.login', $request->routeIs('*.store.support*') ? ['next' => 'support'] : [])
+            : route('filament.studio.auth.login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['code', 'receipt_text']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
