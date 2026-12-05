@@ -4,8 +4,8 @@ const navigation = header?.querySelector<HTMLElement>('#studio-navigation');
 
 if (header && menuButton && navigation) {
     const compactLayout = window.matchMedia('(max-width: 860px)');
-    const customerMenu = header.querySelector<HTMLDetailsElement>('[data-customer-menu]');
-    const sections = Array.from(header.querySelectorAll<HTMLDetailsElement>('.navigation-section, [data-customer-menu]'));
+    const toolbarMenus = Array.from(header.querySelectorAll<HTMLDetailsElement>('[data-customer-menu], [data-cart-menu]'));
+    const sections = [...navigation.querySelectorAll<HTMLDetailsElement>('.navigation-section'), ...toolbarMenus];
 
     function closeSections() {
         for (const section of sections) {
@@ -28,11 +28,11 @@ if (header && menuButton && navigation) {
     compactLayout.addEventListener('change', () => {
         const focusWasInNavigation = navigation.contains(document.activeElement);
         const focusWasOnButton = document.activeElement === menuButton;
-        const focusWasInCustomerPanel = customerMenu?.querySelector('.customer-menu-panel')?.contains(document.activeElement);
+        const focusedTool = toolbarMenus.find((menu) => menu.open && menu.contains(document.activeElement));
         closeMenu();
 
-        if (focusWasInCustomerPanel) {
-            customerMenu?.querySelector('summary')?.focus();
+        if (focusedTool) {
+            focusedTool.querySelector('summary')?.focus();
         } else if (compactLayout.matches && focusWasInNavigation) {
             menuButton.focus();
         } else if (focusWasOnButton || focusWasInNavigation) {
@@ -46,13 +46,15 @@ if (header && menuButton && navigation) {
             return;
         }
 
-        if (customerMenu) customerMenu.open = false;
+        closeSections();
         header.setAttribute('data-menu-open', '');
         menuButton.setAttribute('aria-expanded', 'true');
     });
 
-    customerMenu?.addEventListener('toggle', () => {
-        if (customerMenu.open) collapseMobileNavigation();
+    toolbarMenus.forEach((menu) => {
+        menu.addEventListener('toggle', () => {
+            if (menu.open) collapseMobileNavigation();
+        });
     });
 
     document.addEventListener('pointerdown', (event) => {
@@ -62,8 +64,9 @@ if (header && menuButton && navigation) {
     });
 
     document.addEventListener('focusin', (event) => {
-        if (event.target instanceof Node && event.target !== menuButton
-            && !navigation.contains(event.target) && !customerMenu?.contains(event.target)) {
+        const target = event.target;
+        if (target instanceof Node && target !== menuButton
+            && !navigation.contains(target) && !toolbarMenus.some((menu) => menu.contains(target))) {
             closeMenu();
         }
     });

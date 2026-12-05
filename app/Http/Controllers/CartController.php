@@ -16,18 +16,17 @@ class CartController extends Controller
 {
     public function show(CheckoutCart $cart): View
     {
-        $settings = StoreSettings::checkout();
-        $quote = $cart->quote();
-        if ($quote['removed']) {
+        $data = $this->cartViewData($cart, pruneUnavailable: true);
+        if ($data['quote']['removed']) {
             session()->now('store_status', __('store.cart_removed_unavailable'));
         }
 
-        return view('studio.store.cart', [
-            'quote' => $quote,
-            'shipping' => $settings['shipping_toman'],
-            'acceptingOrders' => StoreSettings::acceptsOrders($settings),
-            'practice' => $settings['demo'],
-        ]);
+        return view('studio.store.cart', $data);
+    }
+
+    public function preview(CheckoutCart $cart): View
+    {
+        return view('studio.store.cart-preview', $this->cartViewData($cart, pruneUnavailable: false));
     }
 
     public function confirm(Request $request, int $collection): View|JsonResponse
@@ -58,26 +57,81 @@ class CartController extends Controller
             ->with('store_status', __('store.cart_added', ['collection' => $product->text('name')]));
     }
 
-    public function update(Request $request, CheckoutCart $cart, int $collection): RedirectResponse
+    public function update(Request $request, CheckoutCart $cart, int $collection): RedirectResponse|JsonResponse
     {
+        $currentQuantity = $cart->quantityFor($collection);
+        if ($request->has('current_quantity')) {
+            $expected = $request->validate([
+                'current_quantity' => ['required', 'integer', 'min:1', 'max:'.CheckoutCart::MAX_QUANTITY],
+            ], attributes: ['current_quantity' => __('store.quantity')])['current_quantity'];
+
+            if ($currentQuantity !== (int) $expected) {
+                return $this->updated($request, $cart, __('store.cart_quantity_changed'));
+            }
+        }
+
         if ($request->boolean('remove')) {
             $cart->quantity($collection, 0);
 
-            return to_route(app()->getLocale().'.store.cart')->with('store_status', __('store.cart_removed'));
+            return $this->updated($request, $cart, __('store.cart_removed'));
         }
 
-        $data = $request->validate([
-            'quantity' => ['required', 'integer', 'min:1', 'max:'.CheckoutCart::MAX_QUANTITY],
-        ], attributes: Arr::dot(__('store.attributes')));
+        $step = $request->has('step')
+            ? $request->validate(['step' => ['required', 'in:increase,decrease']], attributes: ['step' => __('store.quantity')])['step']
+            : null;
 
+        if ($step === 'decrease' && $currentQuantity > 0) {
+            $cart->quantity($collection, max(1, $currentQuantity - 1));
+
+            return $this->updated($request, $cart, __('store.cart_updated'));
+        }
+
+        $quantity = $step === null
+            ? (int) $request->validate([
+                'quantity' => ['required', 'integer', 'min:1', 'max:'.CheckoutCart::MAX_QUANTITY],
+            ], attributes: Arr::dot(__('store.attributes')))['quantity']
+            : $currentQuantity + 1;
         $product = Collection::published()->find($collection);
-        if (! $product?->isForSale() || ! $cart->contains($collection)
-            || ($product->stock !== null && $data['quantity'] > $product->stock)) {
-            return to_route(app()->getLocale().'.store.cart')->withErrors(['quantity' => __('store.item_unavailable')]);
+        if ($currentQuantity === 0 || ! $product?->isForSale() || $quantity > CheckoutCart::MAX_QUANTITY
+            || ($product->stock !== null && $quantity > $product->stock)) {
+            $errors = ['quantity' => __('store.item_unavailable')];
+            if ($request->expectsJson()) {
+                throw ValidationException::withMessages($errors);
+            }
+
+            return to_route(app()->getLocale().'.store.cart')->withErrors($errors);
         }
 
-        $cart->quantity($collection, (int) $data['quantity']);
+        $cart->quantity($collection, $quantity);
 
-        return to_route(app()->getLocale().'.store.cart')->with('store_status', __('store.cart_updated'));
+        return $this->updated($request, $cart, __('store.cart_updated'));
+    }
+
+    private function updated(Request $request, CheckoutCart $cart, string $message): RedirectResponse|JsonResponse
+    {
+        if (! $request->expectsJson()) {
+            return to_route(app()->getLocale().'.store.cart')->with('store_status', $message);
+        }
+
+        $data = $this->cartViewData($cart, pruneUnavailable: false);
+
+        return response()->json([
+            'message' => $message,
+            'preview' => view('studio.store.cart-preview', $data)->render(),
+            ...($request->header('X-Cart-Page') === '1' ? ['page' => view('studio.store.cart-content', $data)->render()] : []),
+        ]);
+    }
+
+    private function cartViewData(CheckoutCart $cart, bool $pruneUnavailable): array
+    {
+        $settings = StoreSettings::checkout();
+
+        return [
+            'locale' => app()->getLocale(),
+            'quote' => $cart->quote(pruneUnavailable: $pruneUnavailable),
+            'shipping' => $settings['shipping_toman'],
+            'acceptingOrders' => StoreSettings::acceptsOrders($settings),
+            'practice' => $settings['demo'],
+        ];
     }
 }

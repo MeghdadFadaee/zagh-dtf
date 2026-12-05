@@ -131,14 +131,41 @@
                     <span>{{ __('store.account') }}</span>
                 </a>
             @endif
-            <a class="navigation-language language" lang="{{ $alternateLocale }}" hreflang="{{ $alternateLocale }}" href="{{ $languageSwitchUrl }}">
-                @include('studio.navigation-icon', ['icon' => 'language'])
-                {{ __('studio.language') }}
-            </a>
-            <a class="store-cart-link" href="{{ route($locale.'.store.cart') }}" aria-label="{{ __('store.cart') }}"
+            <a class="store-cart-link" href="{{ route($locale.'.store.cart') }}" aria-label="{{ __('store.cart') }}" data-cart-fallback
                @if ($currentRequest->routeIs($locale.'.store.cart')) aria-current="page" @endif>
                 @include('studio.navigation-icon', ['icon' => 'cart'])
-                <span>{{ __('store.cart_short') }}</span>
+                <span class="store-cart-label">{{ __('store.cart_short') }}</span>
+            </a>
+            <details class="cart-menu" name="studio-navigation-sections" data-cart-menu
+                     data-cart-preview-url="{{ route($locale.'.store.cart.preview', absolute: false) }}"
+                     data-cart-preview-loading="{{ __('store.cart_preview_loading') }}"
+                     data-cart-preview-error="{{ __('store.cart_preview_error') }}"
+                     data-cart-saving="{{ __('store.cart_preview_saving') }}"
+                     data-cart-save-error="{{ __('store.cart_preview_save_error') }}"
+                     @if ($currentRequest->routeIs($locale.'.store.cart')) data-current-section @endif hidden>
+                <summary class="store-cart-link" aria-label="{{ __('store.cart') }}">
+                    @include('studio.navigation-icon', ['icon' => 'cart'])
+                    <span class="store-cart-label">{{ __('store.cart_short') }}</span>
+                    <span class="navigation-chevron" aria-hidden="true"></span>
+                </summary>
+                <section class="cart-preview-panel" aria-labelledby="cart-preview-title">
+                    <header class="cart-preview-heading">
+                        @include('studio.navigation-icon', ['icon' => 'cart'])
+                        <h2 id="cart-preview-title">{{ __('store.cart') }}</h2>
+                        <button class="cart-preview-close" type="button" aria-label="{{ __('store.cart_preview_close') }}" data-cart-close>
+                            <span aria-hidden="true">×</span>
+                        </button>
+                    </header>
+                    <p class="cart-preview-status" role="status" data-cart-preview-status></p>
+                    <div class="cart-preview-content" data-cart-preview-content></div>
+                    <footer class="cart-preview-footer">
+                        <a class="button button-outline" href="{{ route($locale.'.store.cart') }}">{{ __('store.cart_view') }}<span class="navigation-arrow" aria-hidden="true"></span></a>
+                    </footer>
+                </section>
+            </details>
+            <a class="navigation-language language" lang="{{ $alternateLocale }}" hreflang="{{ $alternateLocale }}" href="{{ $languageSwitchUrl }}"
+               aria-label="{{ __('studio.language') }}" title="{{ __('studio.language') }}">
+                @include('studio.navigation-icon', ['icon' => 'language'])
             </a>
         </div>
     </div>

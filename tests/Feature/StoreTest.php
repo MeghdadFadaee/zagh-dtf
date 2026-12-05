@@ -148,6 +148,112 @@ class StoreTest extends TestCase
         $this->assertDatabaseCount('orders', 0);
     }
 
+    public function test_cart_preview_shows_only_the_current_session_in_both_languages(): void
+    {
+        $collection = $this->collection();
+
+        $this->get(route('en.store.cart.preview'))
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('Your cart is empty')->assertDontSee(route('en.store.checkout'));
+
+        $this->post(route('en.store.cart.add', $collection->id))->assertRedirect(route('en.store.cart'));
+        $this->get(route('fa.catalog'))->assertOk()->assertHeaderMissing('Set-Cookie');
+        $this->get(route('en.store.cart.preview'))
+            ->assertOk()->assertSee('1 item')->assertSee('Test collection')
+            ->assertSee('100,000 toman')->assertSee(route('en.store.checkout'));
+        $this->get(route('fa.store.cart.preview'))
+            ->assertOk()->assertSee('۱ کالا')->assertSee('مجموعهٔ آزمایشی')
+            ->assertSee(route('fa.store.checkout'));
+    }
+
+    public function test_cart_preview_hides_unpublished_items_without_editing_the_cart_or_resetting_the_previous_page(): void
+    {
+        $collection = $this->collection();
+        $cart = [$collection->id => 1];
+        $previousUrl = route('en.store.cart');
+        $collection->update(['published_at' => null]);
+
+        $this->withSession(['checkout.cart' => $cart, '_previous.url' => $previousUrl])
+            ->get(route('en.store.cart.preview'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->assertSee('Your cart is empty')->assertDontSee('Test collection')
+            ->assertSessionHas('checkout.cart', $cart)
+            ->assertSessionHas('_previous.url', $previousUrl);
+    }
+
+    public function test_cart_preview_updates_quantities_and_removes_items_with_refreshed_totals(): void
+    {
+        $collection = $this->collection();
+        $updateUrl = route('en.store.cart.update', $collection->id);
+        $this->post(route('en.store.cart.add', $collection->id))->assertRedirect(route('en.store.cart'));
+
+        $updated = $this->patchJson($updateUrl, ['quantity' => 2], ['X-Cart-Page' => '1']);
+        $updated->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('message', 'Cart updated.')
+            ->assertSessionHas('checkout.cart.'.$collection->id, 2);
+        $this->assertStringContainsString('2 items', $updated->json('preview'));
+        $this->assertStringContainsString('200,000 toman', $updated->json('preview'));
+        $this->assertStringContainsString('230,000 toman', $updated->json('page'));
+
+        $removed = $this->patchJson($updateUrl, ['remove' => 1], ['X-Cart-Page' => '1']);
+        $removed->assertOk()->assertJsonPath('message', 'Collection removed.')
+            ->assertSessionMissing('checkout.cart.'.$collection->id);
+        $this->assertStringContainsString('Your cart is empty', $removed->json('preview'));
+        $this->assertStringContainsString('Your cart is empty', $removed->json('page'));
+    }
+
+    public function test_cart_preview_rejects_quantities_above_stock_without_changing_the_basket(): void
+    {
+        $collection = $this->collection();
+        $this->withSession(['checkout.cart' => [$collection->id => 1]]);
+
+        $this->patchJson(route('en.store.cart.update', $collection->id), ['quantity' => 4])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('quantity')
+            ->assertSessionHas('checkout.cart.'.$collection->id, 1);
+    }
+
+    public function test_cart_steppers_adjust_quantities_and_require_a_separate_removal_at_one(): void
+    {
+        $collection = $this->collection();
+        $updateUrl = route('en.store.cart.update', $collection->id);
+        $this->withSession(['checkout.cart' => [$collection->id => 1]]);
+
+        $this->get(route('en.store.cart.preview'))->assertOk()
+            ->assertSee('Remove Test collection')->assertDontSee('type="number"', escape: false);
+
+        $increase = $this->patchJson($updateUrl, ['step' => 'increase', 'current_quantity' => 1]);
+        $increase->assertOk()->assertSessionHas('checkout.cart.'.$collection->id, 2);
+        $this->assertStringContainsString('Decrease quantity for Test collection', $increase->json('preview'));
+
+        $this->patchJson($updateUrl, ['step' => 'increase', 'current_quantity' => 1])
+            ->assertOk()->assertJsonPath('message', 'Your cart changed. Check the current quantity.')
+            ->assertSessionHas('checkout.cart.'.$collection->id, 2);
+
+        $decrease = $this->patchJson($updateUrl, ['step' => 'decrease', 'current_quantity' => 2]);
+        $decrease->assertOk()->assertSessionHas('checkout.cart.'.$collection->id, 1);
+        $this->assertStringContainsString('Remove Test collection', $decrease->json('preview'));
+
+        $this->patchJson($updateUrl, ['step' => 'decrease', 'current_quantity' => 1])
+            ->assertOk()->assertSessionHas('checkout.cart.'.$collection->id, 1);
+        $this->patchJson($updateUrl, ['remove' => 1, 'current_quantity' => 1])
+            ->assertOk()->assertSessionMissing('checkout.cart.'.$collection->id);
+    }
+
+    public function test_cart_stepper_allows_decreasing_when_stock_has_dropped_below_the_current_quantity(): void
+    {
+        $collection = $this->collection();
+        $collection->update(['stock' => 1]);
+        $updateUrl = route('fa.store.cart.update', $collection->id);
+        $this->withSession(['checkout.cart' => [$collection->id => 3]]);
+
+        $this->patchJson($updateUrl, ['step' => 'increase', 'current_quantity' => 3])
+            ->assertUnprocessable()->assertSessionHas('checkout.cart.'.$collection->id, 3);
+        $this->patchJson($updateUrl, ['step' => 'decrease', 'current_quantity' => 3])
+            ->assertOk()->assertSessionHas('checkout.cart.'.$collection->id, 2);
+        $this->patchJson($updateUrl, ['remove' => 1, 'current_quantity' => 1])
+            ->assertOk()->assertSessionHas('checkout.cart.'.$collection->id, 2);
+    }
+
     public function test_practice_checkout_verifies_a_real_mobile_and_submits_status_sms_without_a_destination_card(): void
     {
         Setting::write(StoreSettings::KEY, [

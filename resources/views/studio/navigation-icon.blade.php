@@ -3,6 +3,15 @@
         @case ('cart')
             <path d="M5 8h14l1.5 13h-17L5 8Z M9 10V6a3 3 0 0 1 6 0v4"/>
             @break
+        @case ('plus')
+            <path d="M5 12h14 M12 5v14"/>
+            @break
+        @case ('minus')
+            <path d="M5 12h14"/>
+            @break
+        @case ('trash')
+            <path d="M4 7h16 M9 7V4h6v3 M7 7l1 13h8l1-13 M10.5 10v6 M13.5 10v6"/>
+            @break
         @case ('language')
             <circle cx="12" cy="12" r="9"/>
             <path d="M3 12h18 M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/>

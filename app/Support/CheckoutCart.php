@@ -31,9 +31,9 @@ class CheckoutCart
         $this->quantity($collection->id, $quantity);
     }
 
-    public function contains(int $id): bool
+    public function quantityFor(int $id): int
     {
-        return isset($this->session->get('checkout.cart', [])[$id]);
+        return $this->session->get('checkout.cart', [])[$id] ?? 0;
     }
 
     public function quantity(int $id, int $quantity): void
@@ -56,7 +56,7 @@ class CheckoutCart
     /**
      * @return array{items: list<array{collection: Collection, quantity: int, available: bool}>, subtotal: int, available: bool, removed: bool}
      */
-    public function quote(): array
+    public function quote(bool $pruneUnavailable = true): array
     {
         $cart = $this->session->get('checkout.cart', []);
         $collections = Collection::published()->whereKey(array_keys($cart))->get()->keyBy('id');
@@ -68,9 +68,11 @@ class CheckoutCart
         foreach ($cart as $id => $quantity) {
             $collection = $collections->get($id);
             if (! $collection) {
-                $this->quantity($id, 0);
+                if ($pruneUnavailable) {
+                    $this->quantity($id, 0);
+                    $removed = true;
+                }
                 $available = false;
-                $removed = true;
 
                 continue;
             }

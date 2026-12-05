@@ -13,6 +13,7 @@ foreach (['fa' => '', 'en' => 'en'] as $locale => $prefix) {
     Route::prefix($prefix)->name($locale.'.store.')->middleware([PrivateStore::class, SetStudioLocale::class.':'.$locale])
         ->group(function (): void {
             Route::get('/cart', [CartController::class, 'show'])->name('cart')->block(15, 15);
+            Route::get('/cart/preview', [CartController::class, 'preview'])->name('cart.preview')->block(15, 15);
             Route::get('/cart/add/{collection}', [CartController::class, 'confirm'])->whereNumber('collection')->name('cart.confirm')->block(15, 15);
             Route::post('/cart/add/{collection}', [CartController::class, 'add'])->whereNumber('collection')->name('cart.add')->block(15, 15);
             Route::patch('/cart/{collection}', [CartController::class, 'update'])->whereNumber('collection')->name('cart.update')->block(15, 15);
