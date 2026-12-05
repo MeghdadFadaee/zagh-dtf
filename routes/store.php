@@ -25,8 +25,10 @@ foreach (['fa' => '', 'en' => 'en'] as $locale => $prefix) {
 
             Route::prefix('account')->middleware('auth:customer')->group(function (): void {
                 Route::get('/', [CustomerController::class, 'index'])->name('account');
+                Route::get('/profile', [CustomerController::class, 'editProfile'])->name('profile.edit');
                 Route::put('/profile', [CustomerController::class, 'profile'])->name('profile');
                 Route::post('/logout', [CustomerOtpController::class, 'logout'])->name('logout')->block(15, 15);
+                Route::get('/orders', [CustomerController::class, 'orders'])->name('orders');
                 Route::get('/orders/{order}', [CustomerController::class, 'order'])->name('order');
                 Route::post('/orders/{order}/receipt', [CustomerController::class, 'receipt'])->name('receipt');
                 Route::get('/orders/{order}/receipt', [CustomerController::class, 'receiptImage'])->name('receipt.image');

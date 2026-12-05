@@ -32,28 +32,12 @@
     <link rel="stylesheet" href="{{ asset('fonts/studio-font.css') }}">
     <link rel="stylesheet" href="{{ asset('zagh/wordmark.css') }}">
     <link rel="icon" href="{{ asset('zagh/raven-favicon.png') }}" type="image/png">
-    @vite(['resources/css/studio.css', 'resources/js/preview.ts', 'resources/js/store.ts'])
+    @vite(['resources/css/studio.css', 'resources/js/navigation.ts', 'resources/js/preview.ts', 'resources/js/store.ts'])
 </head>
 <body>
-    <a class="skip-link" href="#content">{{ $locale === 'fa' ? 'رفتن به محتوا' : 'Skip to content' }}</a>
-    <header class="site-header">
-        <div class="shell masthead">
-            <a class="zagh-wordmark" href="{{ route($locale.'.home') }}" aria-label="{{ __('studio.brand') }} · {{ __('studio.home') }}">
-                <img src="{{ asset('zagh/favicon.png') }}" alt="" width="42" height="42">
-                <span>{{ __('studio.brand') }}</span>
-            </a>
-            <nav aria-label="{{ $locale === 'fa' ? 'منوی اصلی' : 'Main menu' }}">
-                <a href="{{ route($locale.'.catalog') }}">{{ __('studio.catalog') }}</a>
-                <a href="{{ route($locale.'.guides') }}">{{ __('studio.guides') }}</a>
-                <a href="{{ route($locale.'.store.account') }}">{{ __('store.account') }}</a>
-            </nav>
-            <div class="masthead-tools">
-                <a class="store-cart-link" href="{{ route($locale.'.store.cart') }}" @if(request()->routeIs('*.store.cart')) aria-current="page" @endif>{{ __('store.cart_short') }}</a>
-                <a class="language" lang="{{ $alternateLocale }}" hreflang="{{ $alternateLocale }}" href="{{ $languageSwitchUrl }}">{{ __('studio.language') }}</a>
-            </div>
-        </div>
-    </header>
-    <main id="content">
+    <a class="skip-link" href="#content">{{ __('studio.navigation.skip') }}</a>
+    @include('studio.navigation')
+    <main id="content" tabindex="-1">
         @yield('content')
     </main>
     @include('studio.footer')

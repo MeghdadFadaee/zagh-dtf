@@ -37,7 +37,7 @@
             <div class="store-card store-checkout-stage">
                 @if (! $acceptingOrders)
                     <p>{{ __('store.unavailable') }}</p>
-                    <a class="text-link" href="{{ route($locale.'.store.login', ['next' => 'support']) }}">{{ __('store.contact') }}</a>
+                    <a class="text-link" href="{{ route($locale.'.store.support') }}">{{ __('store.contact') }}</a>
                 @elseif ($review)
                     <h2>{{ __('store.delivery') }}</h2>
                     <p class="store-address">{{ implode('، ', [$review['address']['recipient'], $review['address']['province'], $review['address']['city'], $review['address']['street']]) }} · <bdi dir="ltr">{{ $review['address']['postal_code'] }}</bdi></p>

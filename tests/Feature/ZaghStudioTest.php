@@ -188,6 +188,44 @@ class ZaghStudioTest extends TestCase
             ->assertHeaderMissing('Set-Cookie');
     }
 
+    public function test_navigation_links_to_the_current_language_and_shows_the_design_path(): void
+    {
+        $raven = Design::where('slug_en', 'zagh-raven')->with('collection')->firstOrFail();
+        $designUrl = route('fa.design', $raven->slug_fa);
+        $response = $this->get($designUrl)->assertOk();
+        $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+
+        $this->assertSame($designUrl, $document->querySelector('#studio-navigation a[aria-current="page"]')?->getAttribute('href'));
+        $this->assertSame(route('fa.guides').'#care', $document->querySelector('#studio-navigation a[href$="#care"]')?->getAttribute('href'));
+        $this->assertSame(route('en.design', $raven->slug_en), $document->querySelector('header a[hreflang="en"]')?->getAttribute('href'));
+
+        $breadcrumbLinks = [];
+        foreach ($document->querySelectorAll('main nav a') as $link) {
+            $breadcrumbLinks[] = $link->getAttribute('href');
+        }
+
+        $this->assertSame([
+            route('fa.home'),
+            route('fa.catalog'),
+            route('fa.collection', $raven->collection->slug_fa),
+        ], $breadcrumbLinks);
+        $this->assertSame($raven->name_fa, trim($document->querySelector('main nav [aria-current="page"]')->textContent));
+    }
+
+    public function test_navigation_excludes_unpublished_collections_and_previews(): void
+    {
+        $collection = Collection::where('slug_en', 'rose-and-thorn')->firstOrFail();
+        $collection->update(['published_at' => null]);
+        $raven = Design::where('slug_en', 'zagh-raven')->firstOrFail();
+        $raven->collection->update(['published_at' => null]);
+
+        $this->get(route('en.guides'))
+            ->assertOk()
+            ->assertSee(route('en.collection', 'sound-wave'))
+            ->assertDontSee(route('en.collection', $collection->slug_en))
+            ->assertDontSee(route('en.design', $raven->slug_en));
+    }
+
     public function test_design_page_views_are_aggregated_by_design_and_tehran_day(): void
     {
         $design = Design::firstOrFail();

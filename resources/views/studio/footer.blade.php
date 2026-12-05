@@ -19,7 +19,9 @@
                     <a href="{{ route($locale.'.catalog') }}">{{ __('studio.catalog') }}</a>
                     <a href="{{ route($locale.'.guides') }}">{{ __('studio.guides') }}</a>
                     <a href="{{ route($locale.'.shopping-help') }}">{{ __('store.help.title') }}</a>
-                    <a href="{{ route($locale.'.store.login', ['next' => 'support']) }}">{{ __('store.contact') }}</a>
+                    <a href="{{ route($locale.'.store.account') }}">{{ __('store.account') }}</a>
+                    <a href="{{ route($locale.'.store.orders') }}">{{ __('store.orders') }}</a>
+                    <a href="{{ route($locale.'.store.support') }}">{{ __('store.contact') }}</a>
                     <a href="{{ route($locale.'.store.cart') }}">{{ __('store.cart') }}</a>
                 </nav>
             </div>

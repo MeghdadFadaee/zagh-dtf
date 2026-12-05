@@ -1,7 +1,7 @@
 @extends('studio.layout')
 @section('content')
     <section class="shell inner-page">
-        <a class="text-link" href="{{ route($locale.'.catalog') }}">{{ __('studio.back_collections') }}</a>
+        @include('studio.breadcrumbs')
         <div class="collection-feature">
             <div>
                 <h1>{{ $title }}</h1><p>{{ $description }}</p>

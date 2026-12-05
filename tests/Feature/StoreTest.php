@@ -22,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as GatewayRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -136,14 +137,14 @@ class StoreTest extends TestCase
         $this->post(route('fa.store.cart.add', $second->id))->assertRedirect(route('fa.store.cart'));
         $this->post(route('en.store.cart.add', $collection->id))->assertRedirect(route('en.store.cart'));
         $this->get(route('en.store.cart'))->assertOk()
-            ->assertSee('Second collection')->assertSee('280,000')->assertSee('Proceed to checkout');
-        $this->get(route('fa.store.cart'))->assertOk()->assertSee('مجموعهٔ دوم');
+            ->assertSee('aria-label="Quantity for Second collection"', escape: false)->assertSee('280,000')->assertSee('Proceed to checkout');
+        $this->get(route('fa.store.cart'))->assertOk()->assertSee('aria-label="تعداد برای مجموعهٔ دوم"', escape: false);
 
         $this->from(route('en.store.cart'))->patch(route('en.store.cart.update', $collection->id), ['quantity' => 4])
             ->assertSessionHasErrors('quantity')->assertSessionHas('checkout.cart.'.$collection->id, 2);
         $this->patch(route('en.store.cart.update', $collection->id), ['quantity' => 1])->assertRedirect(route('en.store.cart'));
         $this->patch(route('en.store.cart.update', $second->id), ['remove' => 1])->assertRedirect(route('en.store.cart'));
-        $this->get(route('en.store.cart'))->assertDontSee('Second collection')->assertSee('130,000');
+        $this->get(route('en.store.cart'))->assertDontSee('aria-label="Quantity for Second collection"', escape: false)->assertSee('130,000');
         $this->assertDatabaseCount('orders', 0);
     }
 
@@ -216,11 +217,87 @@ class StoreTest extends TestCase
         $this->get(route('studio.order.receipt', $otherOrder))->assertRedirect(route('filament.studio.auth.login'));
         $this->get(route('en.store.account'))->assertOk();
         $this->put(route('en.store.profile'), ['name' => 'New name', 'address' => $this->address()])
-            ->assertRedirect(route('en.store.account'));
+            ->assertRedirect(route('en.store.profile.edit'));
         $this->assertSame('New name', $customer->fresh()->name);
         $this->assertSame('1234567890', $customer->fresh()->address['postal_code']);
         $this->post(route('en.store.logout'))->assertRedirect(route('en.home'));
         $this->assertGuest('customer');
+    }
+
+    public function test_order_history_and_profile_are_private_direct_destinations(): void
+    {
+        $customer = Customer::factory()->create();
+        $shipped = Order::factory()->for($customer)->create([
+            'status' => OrderStatus::Shipped,
+            'tracking_code' => 'EXAMPLE-TRACKING',
+        ]);
+        $awaitingPayment = Order::factory()->for($customer)->create();
+        $unrelated = Order::factory()->create();
+
+        $this->get(route('en.store.orders'))->assertRedirect(route('en.store.login', ['next' => 'orders']));
+        $this->get(route('fa.store.profile.edit'))->assertRedirect(route('fa.store.login', ['next' => 'profile']));
+
+        $this->actingAs($customer, 'customer');
+        $this->get(route('en.store.orders'))
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee(route('en.store.order', $shipped).'#shipment')
+            ->assertSee('EXAMPLE-TRACKING')
+            ->assertSee(route('en.store.order', $awaitingPayment).'#payment')
+            ->assertDontSee(route('en.store.order', $unrelated));
+        $this->get(route('en.store.order', $shipped))->assertOk()
+            ->assertSee(route('en.store.orders'))
+            ->assertSee('id="shipment"', escape: false);
+        $this->get(route('fa.store.profile.edit'))->assertOk()
+            ->assertSee('lang="fa" dir="rtl"', escape: false)
+            ->assertSee(route('en.store.profile.edit'))
+            ->assertSee(route('fa.store.logout'));
+        $this->get(route('fa.store.cart'))->assertOk()->assertSee(route('fa.store.logout'));
+        $this->get(route('fa.catalog'))->assertOk()->assertHeaderMissing('Set-Cookie')->assertDontSee(route('fa.store.logout'));
+    }
+
+    public function test_order_sign_in_returns_to_the_localized_order_history(): void
+    {
+        $customer = Customer::factory()->create();
+        $this->withSession(['customer_otp' => [
+            'phone' => $customer->phone,
+            'hash' => Hash::make('123456'),
+            'expires' => now()->addMinutes(5)->timestamp,
+            'attempts' => 0,
+        ]]);
+
+        $this->post(route('en.store.otp.verify'), ['next' => 'orders', 'code' => '123456'])
+            ->assertRedirect(route('en.store.orders'));
+        $this->assertAuthenticatedAs($customer, 'customer');
+    }
+
+    public function test_older_orders_remain_reachable_from_the_paginated_order_list(): void
+    {
+        $customer = Customer::factory()->create();
+        $oldest = Order::factory()->for($customer)->create();
+        Order::factory()->for($customer)->count(10)->create();
+        $this->actingAs($customer, 'customer');
+
+        $secondPage = route('fa.store.orders', ['page' => 2]);
+        $this->get(route('fa.store.orders'))->assertOk()
+            ->assertSee($secondPage)->assertDontSee(route('fa.store.order', $oldest));
+        $this->get($secondPage)->assertOk()
+            ->assertSee(route('fa.store.order', $oldest))->assertSee('صفحهٔ قبل');
+    }
+
+    public function test_support_lists_only_the_customers_order_conversations_with_messages(): void
+    {
+        $customer = Customer::factory()->create();
+        $withMessages = Order::factory()->for($customer)->create();
+        $withoutMessages = Order::factory()->for($customer)->create();
+        $otherOrder = Order::factory()->create();
+        foreach ([$withMessages, $otherOrder] as $order) {
+            $order->conversation->messages()->create(['body' => 'Order question', 'from_staff' => false]);
+        }
+
+        $this->actingAs($customer, 'customer')->get(route('en.store.support'))->assertOk()
+            ->assertSee(route('en.store.order', $withMessages).'#support')
+            ->assertDontSee(route('en.store.order', $withoutMessages))
+            ->assertDontSee(route('en.store.order', $otherOrder));
     }
 
     public function test_changed_prices_require_a_new_review_and_unpaid_cancellation_restores_stock(): void
@@ -330,7 +407,9 @@ class StoreTest extends TestCase
         $general = $customer->supportConversations()->whereNull('order_id')->sole();
         $this->assertTrue($general->needs_reply);
         $this->assertTrue($order->conversation->needs_reply);
-        $this->get(route('fa.store.support'))->assertSee('سفارش سفارشی می‌خواهم')->assertDontSee('سؤال دربارهٔ ارسال');
+        $this->get(route('fa.store.support'))->assertSee('سفارش سفارشی می‌خواهم')
+            ->assertSee(route('fa.store.order', $order).'#support')
+            ->assertDontSee('سؤال دربارهٔ ارسال');
         $this->get(route('fa.store.order', $order))->assertSee('سؤال دربارهٔ ارسال');
 
         $this->actingAs(User::factory()->create(['is_staff' => true]), 'web');
@@ -464,7 +543,7 @@ class StoreTest extends TestCase
             ->assertSee('Message the studio before posting an item back.')
             ->assertSee('Standard shipping is 30,000 toman per order.')
             ->assertSee('within 48 hours.')
-            ->assertSee(route('en.store.login', ['next' => 'support']))
+            ->assertSee(route('en.store.support'))
             ->assertSee(route('fa.shopping-help'))
             ->assertDontSee('آماده‌سازی تا دو روز کاری زمان می‌برد.');
 

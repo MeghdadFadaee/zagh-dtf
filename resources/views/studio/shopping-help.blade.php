@@ -21,7 +21,7 @@
                         <p class="store-text">{{ $deliveryTiming }}</p>
                     @endif
                     <p>{{ __('store.help.tracking') }}</p>
-                    <a class="text-link" href="{{ route($locale.'.store.account') }}">{{ __('store.account') }}</a>
+                    <a class="text-link" href="{{ route($locale.'.store.orders') }}">{{ __('store.orders') }}</a>
                 </section>
                 <section class="store-card">
                     <h2>{{ __('store.payment_method') }}</h2>
@@ -46,7 +46,7 @@
                     <p>{{ __('store.help.product_support_details') }}</p>
                     <div class="store-actions">
                         <a class="button button-outline" href="{{ route($locale.'.guides') }}">{{ __('studio.guides') }}</a>
-                        <a class="button button-primary" href="{{ route($locale.'.store.login', ['next' => 'support']) }}">{{ __('store.contact') }}</a>
+                        <a class="button button-primary" href="{{ route($locale.'.store.support') }}">{{ __('store.contact') }}</a>
                     </div>
                 </section>
             </div>

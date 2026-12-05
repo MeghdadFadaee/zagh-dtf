@@ -35,20 +35,20 @@ document.addEventListener('click', async (event) => {
 });
 
 if (navigator.clipboard) {
-    document.querySelectorAll<HTMLButtonElement>('[data-copy-card]').forEach((button) => {
+    document.querySelectorAll<HTMLButtonElement>('[data-copy-value]').forEach((button) => {
         button.hidden = false;
         button.addEventListener('click', async () => {
             const status = button.parentElement?.querySelector('[role="status"]');
 
             try {
-                await navigator.clipboard.writeText(button.dataset.copyCard ?? '');
+                await navigator.clipboard.writeText(button.dataset.copyValue ?? '');
                 if (status) status.textContent = button.dataset.copied ?? '';
             } catch {
-                const card = button.parentElement?.querySelector('bdi');
+                const value = button.parentElement?.querySelector('bdi');
                 const selection = window.getSelection();
-                if (card && selection) {
+                if (value && selection) {
                     const range = document.createRange();
-                    range.selectNodeContents(card);
+                    range.selectNodeContents(value);
                     selection.removeAllRanges();
                     selection.addRange(range);
                 }

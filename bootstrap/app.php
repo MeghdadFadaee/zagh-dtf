@@ -19,9 +19,20 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(NoIndexStudio::class);
-        $middleware->redirectGuestsTo(fn (Request $request) => $request->routeIs('*.store.*')
-            ? route(str($request->route()->getName())->before('.').'.store.login', $request->routeIs('*.store.support*') ? ['next' => 'support'] : [])
-            : route('filament.studio.auth.login'));
+        $middleware->redirectGuestsTo(function (Request $request): string {
+            if (! $request->routeIs('*.store.*')) {
+                return route('filament.studio.auth.login');
+            }
+
+            $destination = match (true) {
+                $request->routeIs('*.store.support*') => ['next' => 'support'],
+                $request->routeIs('*.store.orders', '*.store.order') => ['next' => 'orders'],
+                $request->routeIs('*.store.profile*') => ['next' => 'profile'],
+                default => [],
+            };
+
+            return route(str($request->route()->getName())->before('.').'.store.login', $destination);
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['code', 'receipt_text']);

@@ -15,7 +15,7 @@
         @if ($staffPreview)
             <p class="draft-label">{{ __('studio.draft') }} · <a href="{{ \App\Filament\Resources\Designs\DesignResource::getUrl('view', ['record' => $design], panel: 'studio') }}">{{ __('studio.return_admin') }}</a></p>
         @else
-            <a class="text-link" href="{{ route($locale.'.collection', $design->collection->text('slug')) }}">{{ $design->collection->text('name') }}</a>
+            @include('studio.breadcrumbs', ['parentCollection' => $design->collection])
         @endif
         <div class="design-intro">
             <div><h1>{{ $title }}</h1><p>{{ $description }}</p></div>

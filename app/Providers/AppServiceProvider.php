@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\Collection;
+use App\Models\Design;
 use App\Models\Setting;
 use App\Support\SocialLinks;
 use Illuminate\Contracts\View\View as ViewContract;
@@ -23,6 +25,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        View::composer('studio.navigation', function (ViewContract $view): void {
+            $data = $view->getData();
+            $collections = $data['collections'] ?? Collection::published()->orderBy('id')->limit(4)
+                ->get(['id', 'slug_fa', 'slug_en', 'name_fa', 'name_en']);
+            $raven = array_key_exists('featured', $data) ? $data['featured'] : Design::visible()
+                ->where('slug_en', 'zagh-raven')->first(['slug_fa', 'slug_en']);
+
+            $view->with([
+                'navigationCollections' => $collections->take(4),
+                'navigationRaven' => $raven,
+            ]);
+        });
+
         View::composer('studio.footer', function (ViewContract $view): void {
             $settings = Setting::studioInformation();
             $view->with([

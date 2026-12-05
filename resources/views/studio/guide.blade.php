@@ -34,7 +34,7 @@
                     <p>{{ __('guide.press_note') }}</p>
                 </aside>
 
-                <section class="guide-section" id="apply">
+                <section class="guide-section" id="apply" tabindex="-1">
                     <h2>{{ __('guide.application_title') }}</h2>
                     <ol class="guide-steps" role="list">
                         @foreach (__('guide.steps') as [$heading, $body])
@@ -47,7 +47,7 @@
                 </section>
             </div>
 
-            <section class="guide-section" id="care">
+            <section class="guide-section" id="care" tabindex="-1">
                 <h2>{{ __('guide.care_title') }}</h2>
                 <div class="guide-care">
                     @foreach (__('guide.care_items') as [$heading, $body])
@@ -59,7 +59,7 @@
                 </div>
             </section>
 
-            <section class="guide-section guide-faq" id="questions">
+            <section class="guide-section guide-faq" id="questions" tabindex="-1">
                 <h2>{{ __('guide.questions') }}</h2>
                 @foreach (__('guide.faq') as [$question, $answer])
                     <details>

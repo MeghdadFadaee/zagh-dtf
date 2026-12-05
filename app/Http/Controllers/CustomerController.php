@@ -10,6 +10,7 @@ use App\Support\StoreOrderService;
 use App\Support\SupportMessageAttachments;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -20,11 +21,22 @@ class CustomerController extends Controller
 {
     public function index(Request $request): View
     {
-        $customer = $this->customer($request);
-
         return view('studio.store.account', [
-            'customer' => $customer,
-            'orders' => $customer->orders()->latest('id')->paginate(10),
+            'latestOrder' => $this->customer($request)->orders()->latest('id')->first(),
+        ]);
+    }
+
+    public function orders(Request $request): View
+    {
+        return view('studio.store.orders', [
+            'orders' => $this->customer($request)->orders()->latest('id')->paginate(10),
+        ]);
+    }
+
+    public function editProfile(Request $request): View
+    {
+        return view('studio.store.profile', [
+            'customer' => $this->customer($request),
         ]);
     }
 
@@ -43,7 +55,7 @@ class CustomerController extends Controller
 
         $customer->update(['name' => $data['name'] ?? null, 'address' => $address, 'locale' => app()->getLocale()]);
 
-        return to_route(app()->getLocale().'.store.account')->with('store_status', __('store.saved'));
+        return to_route(app()->getLocale().'.store.profile.edit')->with('store_status', __('store.saved'));
     }
 
     public function order(Request $request, Order $order): View
@@ -53,7 +65,6 @@ class CustomerController extends Controller
 
         return view('studio.store.order', [
             'order' => $order,
-            'conversation' => $order->conversation,
             'messages' => $order->conversation->messages()->with('attachments')->latest('id')->simplePaginate(25, pageName: 'messages'),
         ]);
     }
@@ -101,8 +112,15 @@ class CustomerController extends Controller
         $conversation = $customer->supportConversations()->whereNull('order_id')->first();
 
         return view('studio.store.support', [
-            'conversation' => $conversation,
             'messages' => $conversation?->messages()->with('attachments')->latest('id')->simplePaginate(25, pageName: 'messages'),
+            'orderConversations' => $customer->supportConversations()
+                ->whereHas('order', fn (Builder $orders) => $orders->whereBelongsTo($customer))
+                ->has('messages')
+                ->with('order:id,number')
+                ->withMax('messages as latest_message_id', 'id')
+                ->orderByDesc('latest_message_id')
+                ->limit(6)
+                ->get(),
         ]);
     }
 

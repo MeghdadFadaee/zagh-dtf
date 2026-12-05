@@ -44,7 +44,7 @@
                 @include('studio.store.totals', ['subtotal' => $quote['subtotal'], 'total' => $quote['subtotal'] + $shipping])
                 @if (! $acceptingOrders)
                     <p>{{ __('store.unavailable') }}</p>
-                    <a class="text-link" href="{{ route($locale.'.store.login', ['next' => 'support']) }}">{{ __('store.contact') }}</a>
+                    <a class="text-link" href="{{ route($locale.'.store.support') }}">{{ __('store.contact') }}</a>
                 @elseif ($quote['available'])
                     <p>{{ __('store.payment_method') }} · <strong>{{ __($practice ? 'store.practice_payment' : 'store.card_transfer') }}</strong></p>
                     <a class="button button-primary" href="{{ route($locale.'.store.checkout') }}">{{ __('store.proceed_checkout') }}</a>

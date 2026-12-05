@@ -4,7 +4,7 @@
     $activeRoute = request()->route();
     $routeSuffix = str($activeRoute->getName())->after('.');
     $alternateParameters = $activeRoute->parameters();
-    if (in_array(request()->query('next'), ['support', 'checkout'], true)) {
+    if (in_array(request()->query('next'), ['support', 'checkout', 'orders', 'profile'], true)) {
         $alternateParameters['next'] = request()->query('next');
     }
 @endphp
@@ -15,6 +15,7 @@
 ])
 @section('content')
     <section class="shell store-page @yield('store-page-class')">
+        @yield('store-navigation')
         @hasSection('store-masthead')
             @yield('store-masthead')
         @else

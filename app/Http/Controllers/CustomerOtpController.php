@@ -136,6 +136,8 @@ class CustomerOtpController extends Controller
     {
         return match ($request->input('next')) {
             'checkout' => 'checkout',
+            'orders' => 'orders',
+            'profile' => 'profile',
             'support' => 'support',
             default => 'account',
         };
@@ -143,7 +145,7 @@ class CustomerOtpController extends Controller
 
     private function successRoute(string $destination): string
     {
-        return app()->getLocale().'.store.'.$destination;
+        return app()->getLocale().'.store.'.($destination === 'profile' ? 'profile.edit' : $destination);
     }
 
     private function codeRoute(string $destination): string
@@ -153,7 +155,7 @@ class CustomerOtpController extends Controller
 
     private function codeParameters(string $destination): array
     {
-        return $destination === 'support' ? ['next' => 'support'] : [];
+        return in_array($destination, ['orders', 'profile', 'support'], true) ? ['next' => $destination] : [];
     }
 
     private function rateKey(string $value): string
