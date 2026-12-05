@@ -51,6 +51,7 @@ class CheckoutController extends Controller
             'quote' => $quote,
             'shipping' => $settings['shipping_toman'],
             'acceptingOrders' => StoreSettings::acceptsOrders($settings),
+            'practice' => $settings['demo'],
             'review' => $review,
             'customer' => $customer,
             'address' => $details['address'] ?? $customer?->address ?? ['recipient' => $customer?->name],
@@ -108,7 +109,13 @@ class CheckoutController extends Controller
         $order = $orders->place($customer, $cart, $review);
         $request->session()->forget('checkout');
 
-        return to_route(app()->getLocale().'.store.order', $order)->with('store_status', __(filled($order->customization) ? 'store.custom_order_registered' : 'store.order_registered'));
+        $message = match (true) {
+            filled($order->customization) => 'store.custom_order_registered',
+            (bool) ($order->payment->instructions['demo'] ?? false) => 'store.practice_order_registered',
+            default => 'store.order_registered',
+        };
+
+        return to_route(app()->getLocale().'.store.order', $order)->with('store_status', __($message));
     }
 
     public static function addressRules(): array

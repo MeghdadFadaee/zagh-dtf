@@ -168,16 +168,21 @@ class StoreTest extends TestCase
 
         $collection = $this->collection();
         $this->post(route('en.store.cart.add', ['collection' => $collection->id, 'next' => 'checkout']))->assertRedirect();
+        $this->get(route('en.store.cart'))->assertSee('Simulated payment')->assertDontSee('Card-to-card transfer');
+        $this->get(route('en.shopping-help'))->assertSee('No money changes hands.')->assertDontSee('see the card-to-card transfer details');
         $this->post(route('en.store.review'), ['address' => $this->address()])->assertRedirect();
-        $this->get(route('en.store.checkout'))->assertSee('Test store');
+        $this->get(route('en.store.checkout'))->assertSee('Test store')
+            ->assertSee('Simulated payment')->assertDontSee('transfer the total to the card shown');
         $this->from(route('en.store.checkout'))->post(route('en.store.otp.send'), ['phone' => StoreSettings::LEGACY_DEMO_PHONE])
             ->assertSessionHasErrors('phone');
         $this->post(route('en.store.otp.send'), ['phone' => self::CUSTOMER_PHONE, 'next' => 'checkout'])->assertRedirect();
         $this->post(route('en.store.otp.verify'), ['code' => $code, 'next' => 'checkout'])->assertRedirect();
-        $this->post(route('en.store.place'), ['token' => session('checkout.review.token')])->assertRedirect();
+        $this->post(route('en.store.place'), ['token' => session('checkout.review.token')])->assertRedirect()
+            ->assertSessionHas('store_status', __('store.practice_order_registered', locale: 'en'));
 
         $order = Order::query()->sole();
-        $this->get(route('en.store.order', $order))->assertOk()->assertSee('practice order')->assertDontSee('Zagh Demo');
+        $this->get(route('en.store.order', $order))->assertOk()->assertSee('practice order')
+            ->assertSee('Simulated payment')->assertDontSee('Amount to transfer')->assertDontSee('Zagh Demo');
         $this->post(route('en.store.receipt', $order), ['receipt_text' => 'Sample receipt'])->assertRedirect();
         $this->assertSame(OrderStatus::UnderReview, $order->fresh()->status);
 
@@ -412,7 +417,7 @@ class StoreTest extends TestCase
         Storage::disk('local')->assertDirectoryEmpty('support-attachments');
     }
 
-    public function test_staff_manage_sms_recipients_independently_of_practice_checkout_settings(): void
+    public function test_staff_manage_sms_recipients_and_policies_independently_of_practice_checkout(): void
     {
         $settings = ['demo' => true, 'card_number' => '0000000000000000', 'cardholder' => 'Zagh Demo'];
         Setting::write(StoreSettings::KEY, $settings);
@@ -432,6 +437,43 @@ class StoreTest extends TestCase
 
         $panel->fillForm(['recipients' => []], 'smsForm')->call('saveSms')->assertHasNoFormErrors([], 'smsForm');
         $this->assertSame([], StoreSettings::adminSmsRecipients());
+
+        $policies = [
+            'delivery_en' => 'Allow two working days for dispatch.',
+            'returns_en' => 'Message the studio before posting an item back.',
+            'delivery_fa' => 'آماده‌سازی تا دو روز کاری زمان می‌برد.',
+            'returns_fa' => 'پیش از پس‌فرستادن کالا، به استودیو پیام بدهید.',
+        ];
+        $panel->fillForm($policies, 'policyForm')->call('savePolicies')->assertHasNoFormErrors([], 'policyForm');
+        $this->assertEquals($policies, Setting::read(StoreSettings::SHOPPING_POLICIES_KEY));
+        $this->assertSame($settings, Setting::read(StoreSettings::KEY));
+        $this->assertSame([], StoreSettings::adminSmsRecipients());
+    }
+
+    public function test_shopping_help_shows_localized_policies_without_starting_a_session(): void
+    {
+        Setting::write(StoreSettings::SHOPPING_POLICIES_KEY, [
+            'delivery_en' => 'Allow two working days for dispatch.',
+            'returns_en' => 'Message the studio before posting an item back.',
+            'delivery_fa' => 'آماده‌سازی تا دو روز کاری زمان می‌برد.',
+            'returns_fa' => 'پیش از پس‌فرستادن کالا، به استودیو پیام بدهید.',
+        ]);
+
+        $this->get(route('en.shopping-help'))->assertOk()->assertHeaderMissing('Set-Cookie')
+            ->assertSee('Allow two working days for dispatch.')
+            ->assertSee('Message the studio before posting an item back.')
+            ->assertSee('Standard shipping is 30,000 toman per order.')
+            ->assertSee('within 48 hours.')
+            ->assertSee(route('en.store.login', ['next' => 'support']))
+            ->assertSee(route('fa.shopping-help'))
+            ->assertDontSee('آماده‌سازی تا دو روز کاری زمان می‌برد.');
+
+        $this->get(route('fa.shopping-help'))->assertOk()->assertHeaderMissing('Set-Cookie')
+            ->assertSee('lang="fa" dir="rtl"', escape: false)
+            ->assertSee('آماده‌سازی تا دو روز کاری زمان می‌برد.')
+            ->assertSee('پیش از پس‌فرستادن کالا، به استودیو پیام بدهید.')
+            ->assertSee(route('en.shopping-help'))
+            ->assertDontSee('Message the studio before posting an item back.');
     }
 
     public function test_store_settings_normalize_the_card_and_sms_submissions_are_not_repeated(): void

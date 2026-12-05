@@ -9,6 +9,7 @@
     @php
         $locale = app()->getLocale();
         $payment = $order->payment;
+        $practice = (bool) ($payment->instructions['demo'] ?? false);
         $canPay = $order->status->acceptsReceipt() && $order->payment_expires_at?->isFuture();
         $address = $order->shipping_address;
     @endphp
@@ -16,12 +17,12 @@
         <div class="store-stack">
             @if ($canPay && $payment->method === \App\Models\OrderPayment::CARD_TRANSFER)
                 <section id="payment" class="store-card store-payment">
-                    <h2>{{ __('store.payment') }}</h2>
-                    <p>{{ __((bool) ($payment->instructions['demo'] ?? false) ? 'store.demo_receipt' : 'store.payment_hint') }}</p>
-                    <p class="store-payable"><strong>{{ __('store.amount_to_pay') }}</strong>
+                    <h2>{{ __($practice ? 'store.practice_payment' : 'store.payment') }}</h2>
+                    <p>{{ __($practice ? 'store.demo_receipt' : 'store.payment_hint') }}</p>
+                    <p class="store-payable"><strong>{{ __($practice ? 'store.total' : 'store.amount_to_pay') }}</strong>
                         <span>{{ \Illuminate\Support\Number::format($order->total_toman, locale: $locale) }} {{ __('store.toman') }}</span>
                     </p>
-                    @unless ($payment->instructions['demo'] ?? false)
+                    @unless ($practice)
                     <dl class="store-card-number">
                         <dt>{{ __('store.card_number') }}</dt>
                         <dd class="store-copy-card">

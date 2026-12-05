@@ -10,7 +10,6 @@ use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -51,7 +50,9 @@ class SupportConversationResource extends Resource
                 TextColumn::make('customer.phone')->label(__('store.attributes.phone'))->searchable(),
                 TextColumn::make('order.number')->label(__('store.admin.order_label'))
                     ->formatStateUsing(fn (string $state): string => '#'.substr($state, -8))->placeholder(__('store.support')),
-                IconColumn::make('needs_reply')->label(__('store.admin.needs_reply'))->boolean()->sortable(),
+                TextColumn::make('needs_reply')->label(__('store.admin.needs_reply'))->badge()
+                    ->formatStateUsing(fn (?bool $state): string => __($state ? 'store.admin.needs_reply' : 'store.admin.no_reply_pending'))
+                    ->color(fn (?bool $state): string => $state ? 'warning' : 'gray')->sortable(),
                 TextColumn::make('updated_at')->label(__('admin.dashboard.last_updated'))->dateTime()->sortable(),
             ])->filters([
                 TernaryFilter::make('needs_reply')->label(__('store.admin.needs_reply')),

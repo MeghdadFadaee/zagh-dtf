@@ -23,10 +23,15 @@
                 @if ($acceptingOrders)
                     <div class="store-payment-preview">
                         <h3>{{ __('store.payment_method') }}</h3>
-                        <strong>{{ __('store.card_transfer') }}</strong>
-                        <p>{{ __(filled($review['customization'] ?? null) ? 'store.payment_after_customization' : 'store.payment_after_order') }}</p>
+                        <strong>{{ __($practice ? 'store.practice_payment' : 'store.card_transfer') }}</strong>
+                        @if ($practice)
+                            <p>{{ __('store.practice_checkout') }}</p>
+                        @else
+                            <p>{{ __(filled($review['customization'] ?? null) ? 'store.payment_after_customization' : 'store.payment_after_order') }}</p>
+                        @endif
                     </div>
                 @endif
+                <a class="text-link" href="{{ route($locale.'.shopping-help') }}">{{ __('store.help.title') }}</a>
             </aside>
 
             <div class="store-card store-checkout-stage">
@@ -45,7 +50,7 @@
                         <form class="store-form store-divider" method="post" action="{{ route($locale.'.store.place') }}">
                             @csrf
                             <input type="hidden" name="token" value="{{ $review['token'] }}">
-                            <button class="button button-primary">{{ __(filled($review['customization']) ? 'store.custom_place' : 'store.place') }}</button>
+                            <button class="button button-primary">{{ __($practice || filled($review['customization']) ? 'store.custom_place' : 'store.place') }}</button>
                         </form>
                     @else
                         <div class="store-divider">

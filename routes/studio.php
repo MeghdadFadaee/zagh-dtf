@@ -15,6 +15,7 @@ foreach ([
             Route::get('/collections/{slug}', [StudioController::class, 'collection'])->name('collection');
             Route::get('/designs/{slug}', [StudioController::class, 'design'])->name('design');
             Route::get('/guides', [StudioController::class, 'guides'])->name('guides');
+            Route::get('/shopping-help', [StudioController::class, 'shoppingHelp'])->name('shopping-help');
             Route::permanentRedirect('/guides/'.$oldGuideSlug, '/'.ltrim($prefix.'/guides', '/'));
         });
 }

@@ -10,6 +10,8 @@ use App\Models\LocalizedContent;
 use App\Models\Setting;
 use App\Support\GarmentPreview;
 use App\Support\SocialLinks;
+use App\Support\StoreOrderService;
+use App\Support\StoreSettings;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Response;
@@ -83,6 +85,23 @@ class StudioController extends Controller
             'shareType' => 'article',
             'shareImage' => $this->canonicalUrl(self::GUIDE_IMAGE),
             'shareImageAlt' => __('guide.hero_alt'),
+        ]);
+    }
+
+    public function shoppingHelp(): View
+    {
+        $checkout = StoreSettings::checkout();
+        $locale = app()->getLocale();
+        $policies = Setting::read(StoreSettings::SHOPPING_POLICIES_KEY, []);
+
+        return $this->page('shopping-help', 'shopping-help', [
+            'title' => __('store.help.title'),
+            'description' => __('store.help.description'),
+            'shippingFee' => StoreSettings::acceptsOrders($checkout) ? $checkout['shipping_toman'] : null,
+            'practice' => $checkout['demo'] && app()->environment('local'),
+            'deliveryTiming' => $policies['delivery_'.$locale] ?? null,
+            'returnsPolicy' => $policies['returns_'.$locale] ?? null,
+            'receiptHours' => StoreOrderService::RECEIPT_HOURS,
         ]);
     }
 
@@ -181,6 +200,7 @@ class StudioController extends Controller
             $urls[$this->canonicalRoute("$locale.home")] = $this->canonicalUrl(self::HOME_IMAGE);
             $urls[$this->canonicalRoute("$locale.catalog")] = null;
             $urls[$this->canonicalRoute("$locale.guides")] = $this->canonicalUrl(self::GUIDE_IMAGE);
+            $urls[$this->canonicalRoute("$locale.shopping-help")] = null;
         }
 
         foreach ([

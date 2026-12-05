@@ -46,11 +46,12 @@
                     <p>{{ __('store.unavailable') }}</p>
                     <a class="text-link" href="{{ route($locale.'.store.login', ['next' => 'support']) }}">{{ __('store.contact') }}</a>
                 @elseif ($quote['available'])
-                    <p>{{ __('store.payment_method') }} · <strong>{{ __('store.card_transfer') }}</strong></p>
+                    <p>{{ __('store.payment_method') }} · <strong>{{ __($practice ? 'store.practice_payment' : 'store.card_transfer') }}</strong></p>
                     <a class="button button-primary" href="{{ route($locale.'.store.checkout') }}">{{ __('store.proceed_checkout') }}</a>
                 @else
                     <p>{{ __('store.cart_fix_items') }}</p>
                 @endif
+                <a class="text-link" href="{{ route($locale.'.shopping-help') }}">{{ __('store.help.title') }}</a>
             </aside>
         </div>
     @endif

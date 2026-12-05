@@ -11,6 +11,8 @@ class StoreSettings
 
     public const SMS_RECIPIENTS_KEY = 'store.sms_recipients';
 
+    public const SHOPPING_POLICIES_KEY = 'store.shopping_policies';
+
     public const LEGACY_DEMO_PHONE = '+12025550123';
 
     /** @return list<string> */

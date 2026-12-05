@@ -5,6 +5,12 @@
             <x-filament::button type="submit">{{ __('admin.settings.save') }}</x-filament::button>
         </div>
     </form>
+    <form class="fi-sc-form" wire:submit="savePolicies">
+        {{ $this->policyForm }}
+        <div>
+            <x-filament::button type="submit">{{ __('store.help.save_policies') }}</x-filament::button>
+        </div>
+    </form>
     <form class="fi-sc-form" wire:submit="saveSms">
         {{ $this->smsForm }}
         <div>

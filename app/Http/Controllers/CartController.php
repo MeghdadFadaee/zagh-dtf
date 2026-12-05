@@ -26,6 +26,7 @@ class CartController extends Controller
             'quote' => $quote,
             'shipping' => $settings['shipping_toman'],
             'acceptingOrders' => StoreSettings::acceptsOrders($settings),
+            'practice' => $settings['demo'],
         ]);
     }
 

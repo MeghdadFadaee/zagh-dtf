@@ -6,6 +6,7 @@
             <div>
                 <h1>{{ $title }}</h1><p>{{ $description }}</p>
                 @include('studio.store.collection-offer', ['buyNow' => true])
+                <a class="text-link" href="{{ route($locale.'.shopping-help') }}">{{ __('store.help.title') }}</a>
             </div>
             @if ($collection->cover)
                 <img src="{{ $collection->coverUrl() }}" alt="{{ $title }}" width="1254" height="1254">

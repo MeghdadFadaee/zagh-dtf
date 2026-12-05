@@ -11,10 +11,13 @@ use BackedEnum;
 use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Arr;
@@ -30,6 +33,8 @@ class StoreSettings extends Page
     public ?array $data = [];
 
     public ?array $smsData = [];
+
+    public ?array $policyData = [];
 
     public function getTitle(): string
     {
@@ -50,6 +55,7 @@ class StoreSettings extends Page
     {
         $this->form->fill(CheckoutSettings::checkout());
         $this->smsForm->fill(['recipients' => CheckoutSettings::adminSmsRecipients()]);
+        $this->policyForm->fill(Setting::read(CheckoutSettings::SHOPPING_POLICIES_KEY, []));
     }
 
     public function form(Schema $schema): Schema
@@ -114,6 +120,36 @@ class StoreSettings extends Page
         $this->smsForm->fill(['recipients' => CheckoutSettings::adminSmsRecipients()]);
 
         Notification::make()->title(__('store.admin.sms_recipients_saved'))->success()->send();
+    }
+
+    public function policyForm(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make(__('store.help.title'))->description(__('store.help.admin_hint'))->schema([
+                Tabs::make(__('admin.settings.languages'))->tabs([
+                    Tab::make(__('admin.languages.fa'))->schema($this->policyFields('fa', 'rtl')),
+                    Tab::make(__('admin.languages.en'))->schema($this->policyFields('en', 'ltr')),
+                ]),
+            ]),
+        ])->statePath('policyData');
+    }
+
+    public function savePolicies(): void
+    {
+        abort_unless(self::canAccess(), 403);
+        Setting::write(CheckoutSettings::SHOPPING_POLICIES_KEY, $this->policyForm->getState());
+        Notification::make()->title(__('admin.settings.saved'))->success()->send();
+    }
+
+    /** @return list<Textarea> */
+    private function policyFields(string $locale, string $direction): array
+    {
+        return [
+            Textarea::make('delivery_'.$locale)->label(__('store.help.delivery_timing'))->trim()->maxLength(1000)
+                ->extraInputAttributes(['lang' => $locale, 'dir' => $direction]),
+            Textarea::make('returns_'.$locale)->label(__('store.help.returns'))->trim()->maxLength(3000)
+                ->extraInputAttributes(['lang' => $locale, 'dir' => $direction]),
+        ];
     }
 
     protected function getViewData(): array

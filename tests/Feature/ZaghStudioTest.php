@@ -290,8 +290,8 @@ class ZaghStudioTest extends TestCase
 
         $artwork = 'https://zagh.example/artwork/'.$design->id.'/'.basename($design->artwork_path);
         $cover = 'https://zagh.example/collection-covers/'.$collection->id.'/'.basename($collection->cover);
-        $this->assertCount(122, $xml->url);
-        $this->assertCount(122, $imagesByPage);
+        $this->assertCount(124, $xml->url);
+        $this->assertCount(124, $imagesByPage);
         $this->assertCount(58, array_unique(array_filter($imagesByPage)));
         $this->assertSame($artwork, $imagesByPage['https://zagh.example/designs/'.rawurlencode($design->slug_fa)]);
         $this->assertSame($artwork, $imagesByPage['https://zagh.example/en/designs/'.$design->slug_en]);
@@ -299,6 +299,8 @@ class ZaghStudioTest extends TestCase
         $this->assertSame('', $imagesByPage['https://zagh.example/en/collections/sound-wave']);
         $this->assertSame('https://zagh.example/zagh/hero.webp', $imagesByPage['https://zagh.example/']);
         $this->assertSame('https://zagh.example/zagh/guide-workbench.webp', $imagesByPage['https://zagh.example/en/guides']);
+        $this->assertSame('', $imagesByPage['https://zagh.example/shopping-help']);
+        $this->assertSame('', $imagesByPage['https://zagh.example/en/shopping-help']);
         $response->assertDontSee('preview.example');
     }
 
