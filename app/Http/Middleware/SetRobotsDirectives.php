@@ -6,7 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-class NoIndexStudio
+class SetRobotsDirectives
 {
     /**
      * Handle an incoming request.
@@ -17,7 +17,7 @@ class NoIndexStudio
     {
         $response = $next($request);
 
-        if ($request->is('studio', 'studio/*', 'up')) {
+        if (! config('app.indexable') || $request->is('studio', 'studio/*', 'up')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
 

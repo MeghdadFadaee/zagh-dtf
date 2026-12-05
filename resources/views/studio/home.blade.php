@@ -7,7 +7,9 @@
         <div class="shell hero-inner">
             <div class="hero-copy">
                 <p class="eyebrow"><span></span>{{ __('studio.product') }}</p>
-                <h1>{{ __('studio.hero_first') }}<br><em>{{ __('studio.hero_second') }}</em></h1>
+                <h1>{{ __('studio.hero_first') }}<br>
+                    <em>{{ __('studio.hero_second') }}</em>
+                </h1>
                 <p>{{ __('studio.hero_copy') }}</p>
                 <div class="button-group">
                     <a class="button button-primary" href="#collections">{{ __('studio.see_collection') }}</a>

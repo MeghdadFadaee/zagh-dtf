@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Support\SocialLinks;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,6 +26,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (! $this->app->isLocal()) {
+            Vite::useHotFile(storage_path('framework/vite.hot'));
+        }
+
         View::composer('studio.navigation', function (ViewContract $view): void {
             $data = $view->getData();
             $collections = $data['collections'] ?? Collection::published()->orderBy('id')->limit(4)

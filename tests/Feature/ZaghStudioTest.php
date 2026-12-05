@@ -294,7 +294,7 @@ class ZaghStudioTest extends TestCase
 
     public function test_robots_advertises_the_canonical_sitemap_without_starting_a_session(): void
     {
-        config(['app.url' => 'https://zagh.example/']);
+        config(['app.url' => 'https://zagh.example/', 'app.indexable' => true]);
 
         $this->get('http://preview.example/robots.txt')
             ->assertOk()
@@ -305,9 +305,34 @@ class ZaghStudioTest extends TestCase
 
     public function test_login_and_health_check_tell_crawlers_to_exclude_them(): void
     {
+        config(['app.indexable' => true]);
+
         $this->get(route('filament.studio.auth.login'))->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->get('/up')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->get('/')->assertOk()->assertHeaderMissing('X-Robots-Tag');
+    }
+
+    public function test_staging_excludes_both_locales_from_indexing(): void
+    {
+        config(['app.indexable' => false]);
+
+        foreach (['/', '/en'] as $path) {
+            $this->get($path)->assertOk()
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertHeaderMissing('Set-Cookie');
+        }
+
+        $this->get('/robots.txt')->assertOk()->assertContent("User-agent: *\nDisallow:\n");
+    }
+
+    public function test_homepage_heading_words_are_separated_in_both_languages(): void
+    {
+        foreach (['/' => 'یه طرح تازه برای لباست.', '/en' => 'A fresh print for your clothes.'] as $path => $heading) {
+            $response = $this->get($path)->assertOk();
+            $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+
+            $this->assertSame($heading, str($document->querySelector('h1')->textContent)->squish()->toString());
+        }
     }
 
     public function test_sitemap_lists_both_published_locales_and_their_public_images(): void

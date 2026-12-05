@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Middleware\NoIndexStudio;
+use App\Http\Middleware\SetRobotsDirectives;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->append(NoIndexStudio::class);
+        $middleware->append(SetRobotsDirectives::class);
         $middleware->redirectGuestsTo(function (Request $request): string {
             if (! $request->routeIs('*.store.*')) {
                 return route('filament.studio.auth.login');

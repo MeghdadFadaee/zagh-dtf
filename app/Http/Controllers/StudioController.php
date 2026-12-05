@@ -188,7 +188,12 @@ class StudioController extends Controller
 
     public function robots(): Response
     {
-        return response("User-agent: *\nDisallow:\n\nSitemap: ".$this->canonicalRoute('sitemap')."\n", 200, [
+        $directives = "User-agent: *\nDisallow:\n";
+        if (config('app.indexable')) {
+            $directives .= "\nSitemap: ".$this->canonicalRoute('sitemap')."\n";
+        }
+
+        return response($directives, 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',
         ]);
     }
