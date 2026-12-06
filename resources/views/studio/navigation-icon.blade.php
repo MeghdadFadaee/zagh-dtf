@@ -20,6 +20,10 @@
             <circle cx="12" cy="8" r="3.5"/>
             <path d="M4.5 20v-1a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v1"/>
             @break
+        @case ('mobile')
+            <rect x="7" y="3" width="10" height="18" rx="2"/>
+            <path d="M11 17h2"/>
+            @break
         @case ('overview')
             <path d="m3 11 9-7 9 7 M6 10v10h12V10 M10 20v-5h4v5"/>
             @break

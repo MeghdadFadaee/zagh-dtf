@@ -371,6 +371,12 @@ class StoreTest extends TestCase
             'attempts' => 0,
         ]]);
 
+        $this->get(route('en.store.login', ['next' => 'orders']))->assertOk()
+            ->assertSeeText('Enter your verification code')
+            ->assertSee('action="'.route('en.store.otp.verify').'"', escape: false)
+            ->assertSee('name="next" value="orders"', escape: false)
+            ->assertSee('autocomplete="one-time-code"', escape: false);
+
         $this->post(route('en.store.otp.verify'), ['next' => 'orders', 'code' => '123456'])
             ->assertRedirect(route('en.store.orders'));
         $this->assertAuthenticatedAs($customer, 'customer');
